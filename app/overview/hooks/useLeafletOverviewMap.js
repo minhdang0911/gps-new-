@@ -7,9 +7,9 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import * as turf from '@turf/turf';
+import { getCachedVnGeoSync, loadVnGeoJson } from '../util/vnGeoCache';
 
 const VIETNAM_BOUNDS = [[8.18, 102.14], [23.39, 109.46]];
-let _cachedVnGeo = null;
 
 export function useLeafletOverviewMap(mapContainerRef) {
     const [L, setL] = useState(null);
@@ -105,12 +105,7 @@ export function useLeafletOverviewMap(mapContainerRef) {
 
             // Nạp hình thể Việt Nam (vn_geo.json: 63 tỉnh thành)
             try {
-                let vnGeoData = _cachedVnGeo;
-                if (!vnGeoData) {
-                    const res = await fetch('/vn_geo.json');
-                    vnGeoData = await res.json();
-                    _cachedVnGeo = vnGeoData;
-                }
+                const vnGeoData = getCachedVnGeoSync() || (await loadVnGeoJson());
 
                 if (!isCancelled && map && !map._removed) {
                     if (labelsLayerRef.current) labelsLayerRef.current.clearLayers();

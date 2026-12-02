@@ -7,8 +7,6 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import dynamic from 'next/dynamic';
-import { Spin } from 'antd';
 import { useOverviewData } from './hooks/useOverviewData';
 import OverviewStatsRow from './components/OverviewStatsRow';
 import OverviewMapCardHeader from './components/OverviewMapCardHeader';
@@ -17,6 +15,7 @@ import ExcelDropdown from './components/ExcelDropdown';
 import RegionFilterPanel from './components/RegionFilterPanel';
 import DeviceTable from './components/DeviceTable';
 import ExpirationStatsModal from './components/ExpirationStatsModal';
+import VietnamMapDrillDown from './VietnamMapDrillDown';
 import {
     FleetTotalIcon,
     FleetExpiringIcon,
@@ -24,16 +23,6 @@ import {
 } from './OverviewIcons';
 import './map.css';
 import './overview.css';
-
-const VietnamMapDrillDown = dynamic(() => import('./VietnamMapDrillDown'), {
-    ssr: false,
-    loading: () => (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 400, background: '#f5f7fb', borderRadius: 12, gap: 10 }}>
-            <Spin size="large" />
-            <span style={{ color: '#888', fontSize: 13 }}>Đang tải bản đồ...</span>
-        </div>
-    ),
-});
 
 export default function OverviewPage() {
     const data = useOverviewData();

@@ -7,7 +7,7 @@
 
 import React from 'react';
 import StatCard from './StatCard';
-import { formatDateKeyVN } from '../util/expirationStats';
+import { formatPeriodLabel } from '../util/expirationStats';
 import {
     FleetTotalIcon,
     FleetOnlineIcon,
@@ -84,10 +84,10 @@ export default function OverviewStatsRow({
                 value={loading ? '—' : displayExpiring.toLocaleString()}
                 sub={
                     expDateFilter
-                        ? t(`Đang lọc ngày: ${formatDateKeyVN(expDateFilter)}`, `Date: ${formatDateKeyVN(expDateFilter)}`)
+                        ? t(`Đang lọc: ${formatPeriodLabel(expDateFilter, undefined, isEn)}`, `Filter: ${formatPeriodLabel(expDateFilter, undefined, isEn)}`)
                         : displayExpiring > 0
                             ? t(
-                                `${expSummary?.expiredCount || 0} hết hạn • ${expSummary?.soonCount || 0} sắp hạn (<30d)`,
+                                `${expSummary?.expiredCount || 0} hết hạn • ${expSummary?.soonCount || 0} sắp hết hạn (<30d)`,
                                 `${expSummary?.expiredCount || 0} expired • ${expSummary?.soonCount || 0} soon (<30d)`
                             )
                             : t('Không có thiết bị sắp hết hạn', 'No expiring devices (<30d)')

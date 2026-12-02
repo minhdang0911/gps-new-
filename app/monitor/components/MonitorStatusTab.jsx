@@ -165,16 +165,14 @@ export default function MonitorStatusTab({
                 )}
             </div>
 
-            <div>
-                {isEn ? 'Expiration date:' : 'Ngày hết hạn:'}{' '}
-                {expDate ? (
+            {expDate && (
+                <div>
+                    {isEn ? 'Expiration date:' : 'Ngày hết hạn:'}{' '}
                     <span style={{ color: expColor, fontWeight: 600 }}>
                         {expLabel} ({expCountdown})
                     </span>
-                ) : (
-                    NA_TEXT
-                )}
-            </div>
+                </div>
+            )}
 
             {cruiseError && (
                 <div className="iky-monitor__alert iky-monitor__alert--info" style={{ marginTop: 8 }}>

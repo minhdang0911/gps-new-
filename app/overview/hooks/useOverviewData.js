@@ -18,7 +18,7 @@ import { useAuthStore } from '../../stores/authStore';
 import { findNearest } from '../../util/geo';
 import { findDistrictForPoint } from '../../util/geoDistrict';
 import { exportOverviewExcel } from '../useOverviewExcel';
-import { getExpirationStatus, summarizeExpirations, toLocalDateKey } from '../util/expirationStats';
+import { getExpirationStatus, matchesPeriodKey, summarizeExpirations, toLocalDateKey } from '../util/expirationStats';
 import {
     MAX_DEVICE_LIMIT,
     ONLINE_THRESHOLD_MS,
@@ -26,11 +26,23 @@ import {
 } from '../../lib/constants';
 
 const PROVINCE_API = 'https://esgoo.net/api-tinhthanh/1/0.htm';
+const CRUISE_CACHE_KEY = 'iky_overview_cruise_v1';
+
+function getCachedCruiseMap() {
+    if (typeof window === 'undefined') return {};
+    try {
+        const raw = sessionStorage.getItem(CRUISE_CACHE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+        return {};
+    }
+}
 
 export function useOverviewData() {
     const [devices, setDevices] = useState(() => getCachedDevices());
     const [expByImei, setExpByImei] = useState(() => getCachedPaygpsExpMap());
-    const [cruiseByImei, setCruiseByImei] = useState({});
+    const [cruiseByImei, setCruiseByImei] = useState(() => getCachedCruiseMap());
     const [provinces, setProvinces] = useState([]);
     const [loading, setLoading] = useState(() => getCachedDevices().length === 0);
     const [refreshing, setRefreshing] = useState(false);
@@ -103,6 +115,7 @@ export function useOverviewData() {
 
             setDevices(devList);
             setCruiseByImei(byImei);
+            try { sessionStorage.setItem(CRUISE_CACHE_KEY, JSON.stringify(byImei)); } catch {}
             setLastUpdated(new Date());
         } catch (e) {
             console.error('[useOverviewData] Fetch error:', e);
@@ -191,7 +204,7 @@ export function useOverviewData() {
         if (mapFilter === 'exp') {
             return devicesWithExp.filter((d) => {
                 if (!d?.date_exp) return false;
-                if (expDateFilter && toLocalDateKey(d.date_exp) !== expDateFilter) return false;
+                if (expDateFilter && !matchesPeriodKey(toLocalDateKey(d.date_exp), expDateFilter)) return false;
                 if (expStatusFilter === 'expiring') {
                     const { status } = getExpirationStatus(d.date_exp);
                     return status === 'expired' || status === 'soon';

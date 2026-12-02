@@ -6,12 +6,12 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import { loadVnGeoJson } from '../util/vnGeoCache';
 
 const PROVINCE_API = 'https://esgoo.net/api-tinhthanh/1/0.htm';
 const PROVINCES_CACHE_KEY = 'iky_provinces_cache';
 
 let _cachedPreparedGeo = null;
-let _geoFetchPromise = null;
 
 const cleanName = (s) => (s || '')
     .toLowerCase()
@@ -90,26 +90,22 @@ export function useProvinceDevices(devices = [], cruiseByImei = {}) {
     // 2. Tải bản đồ ranh giới GeoJSON để kiểm tra Point-in-Polygon
     useEffect(() => {
         if (_cachedPreparedGeo || !provinces.length) return;
-        if (!_geoFetchPromise) {
-            _geoFetchPromise = fetch('/vn_geo.json')
-                .then((r) => r.json())
-                .then((data) => data.features || [])
-                .catch((e) => {
-                    console.warn('[useProvinceDevices] Failed to load vn_geo.json:', e);
-                    return [];
-                });
-        }
-        _geoFetchPromise.then((features) => {
-            if (features.length && provinces.length) {
-                const provMap = new Map();
-                provinces.forEach((p) => {
-                    provMap.set(cleanName(p.name), p);
-                    provMap.set(cleanName(p.full_name), p);
-                });
-                _cachedPreparedGeo = prepareGeoFeatures(features, provMap);
-                setGeoLoaded(true);
-            }
-        });
+        loadVnGeoJson()
+            .then((data) => {
+                const features = data?.features || [];
+                if (features.length && provinces.length) {
+                    const provMap = new Map();
+                    provinces.forEach((p) => {
+                        provMap.set(cleanName(p.name), p);
+                        provMap.set(cleanName(p.full_name), p);
+                    });
+                    _cachedPreparedGeo = prepareGeoFeatures(features, provMap);
+                    setGeoLoaded(true);
+                }
+            })
+            .catch((e) => {
+                console.warn('[useProvinceDevices] Failed to load vn_geo.json:', e);
+            });
     }, [provinces]);
 
     // 3. Phân loại xe theo Tỉnh bằng Point-in-Polygon (chính xác ranh giới 100%, fallback tâm)

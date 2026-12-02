@@ -18,6 +18,34 @@ export function formatDateKeyVN(dateKey) {
     return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
+export function getPeriodKey(dateKey, groupBy = 'day') {
+    if (!dateKey) return '';
+    if (groupBy === 'year') return dateKey.slice(0, 4);
+    if (groupBy === 'month') return dateKey.slice(0, 7);
+    return dateKey;
+}
+
+export function inferGroupByKey(periodKey) {
+    if (!periodKey) return 'day';
+    if (periodKey.length === 4) return 'year';
+    if (periodKey.length === 7) return 'month';
+    return 'day';
+}
+
+export function formatPeriodLabel(periodKey, groupBy = inferGroupByKey(periodKey), isEn = false) {
+    if (!periodKey) return '—';
+    if (groupBy === 'year') return isEn ? `Year ${periodKey}` : `Năm ${periodKey}`;
+    if (groupBy === 'month') {
+        const [y, m] = periodKey.split('-');
+        return isEn ? `${m}/${y}` : `Tháng ${m}/${y}`;
+    }
+    return formatDateKeyVN(periodKey);
+}
+
+export function matchesPeriodKey(dateKey, periodKey) {
+    return Boolean(dateKey && periodKey && dateKey.startsWith(periodKey));
+}
+
 export function getExpirationStatus(dateExp, nowMs = Date.now()) {
     if (!dateExp) return { status: 'none', daysLeft: null };
     const expMs = new Date(dateExp).getTime();
@@ -29,7 +57,7 @@ export function getExpirationStatus(dateExp, nowMs = Date.now()) {
     return { status: 'active', daysLeft };
 }
 
-export function summarizeExpirations(devices = [], nowMs = Date.now()) {
+export function summarizeExpirations(devices = [], nowMs = Date.now(), { groupBy = 'day', isEn = false } = {}) {
     const devicesWithExp = [];
     const groupsMap = new Map();
     let expiredCount = 0;
@@ -55,19 +83,23 @@ export function summarizeExpirations(devices = [], nowMs = Date.now()) {
         };
         devicesWithExp.push(item);
 
-        if (!groupsMap.has(dateKey)) {
-            groupsMap.set(dateKey, {
-                dateKey,
-                label: item.__expLabel,
+        const periodKey = getPeriodKey(dateKey, groupBy);
+        if (!groupsMap.has(periodKey)) {
+            groupsMap.set(periodKey, {
+                dateKey: periodKey,
+                label: formatPeriodLabel(periodKey, groupBy, isEn),
                 count: 0,
                 expired: 0,
                 soon: 0,
                 active: 0,
                 daysLeft,
+                maxDaysLeft: daysLeft,
             });
         }
-        const group = groupsMap.get(dateKey);
+        const group = groupsMap.get(periodKey);
         group.count += 1;
+        if (daysLeft < group.daysLeft) group.daysLeft = daysLeft;
+        if (daysLeft > group.maxDaysLeft) group.maxDaysLeft = daysLeft;
         if (status === 'expired') group.expired += 1;
         else if (status === 'soon') group.soon += 1;
         else group.active += 1;
