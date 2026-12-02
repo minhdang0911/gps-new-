@@ -7,6 +7,7 @@
 
 import React from 'react';
 import StatCard from './StatCard';
+import { formatDateKeyVN } from '../util/expirationStats';
 import {
     FleetTotalIcon,
     FleetOnlineIcon,
@@ -21,6 +22,9 @@ export default function OverviewStatsRow({
     displayOnline,
     displayOffline,
     displayExpiring,
+    expSummary,
+    expDateFilter,
+    onOpenExpStats,
     distributorStats = [],
     distributorFilter,
     mapFilter,
@@ -56,7 +60,7 @@ export default function OverviewStatsRow({
                 badgeText={t('TRỰC TUYẾN', 'ONLINE')}
                 pulseDot
                 loading={loading}
-                onClick={() => setMapFilter((cur) => (cur === 'online' ? 'all' : 'online'))}
+                onClick={() => setMapFilter('online')}
                 active={mapFilter === 'online'}
                 isEn={isEn}
             />
@@ -70,7 +74,7 @@ export default function OverviewStatsRow({
                 accentColor="#dc2626"
                 badgeText={t('MẤT TÍN HIỆU', 'OFFLINE')}
                 loading={loading}
-                onClick={() => setMapFilter((cur) => (cur === 'offline' ? 'all' : 'offline'))}
+                onClick={() => setMapFilter('offline')}
                 active={mapFilter === 'offline'}
                 isEn={isEn}
             />
@@ -78,9 +82,21 @@ export default function OverviewStatsRow({
                 icon={<FleetExpiringIcon size={24} color="#d97706" />}
                 label={t('Sắp hết hạn', 'Expiring Soon')}
                 value={loading ? '—' : displayExpiring.toLocaleString()}
-                sub={displayExpiring > 0 ? t('Thiết bị cần gia hạn', 'Needs renewal') : t('Không có thiết bị hết hạn', 'All licenses active')}
+                sub={
+                    expDateFilter
+                        ? t(`Đang lọc ngày: ${formatDateKeyVN(expDateFilter)}`, `Date: ${formatDateKeyVN(expDateFilter)}`)
+                        : displayExpiring > 0
+                            ? t(
+                                `${expSummary?.expiredCount || 0} hết hạn • ${expSummary?.soonCount || 0} sắp hạn (<30d)`,
+                                `${expSummary?.expiredCount || 0} expired • ${expSummary?.soonCount || 0} soon (<30d)`
+                            )
+                            : t('Không có thiết bị sắp hết hạn', 'No expiring devices (<30d)')
+                }
                 accentColor="#d97706"
                 badgeText={displayExpiring > 0 ? t('CẦN XỬ LÝ', 'URGENT') : t('BÌNH THƯỜNG', 'NORMAL')}
+                onClick={displayExpiring > 0 || expDateFilter || mapFilter === 'exp' ? () => setMapFilter('exp') : onOpenExpStats}
+                active={mapFilter === 'exp'}
+                actionHint={displayExpiring > 0 || expDateFilter || mapFilter === 'exp' ? undefined : t('Thống kê →', 'Stats →')}
                 loading={loading}
                 isEn={isEn}
             />

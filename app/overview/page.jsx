@@ -16,8 +16,10 @@ import DistributorSelect from './components/DistributorSelect';
 import ExcelDropdown from './components/ExcelDropdown';
 import RegionFilterPanel from './components/RegionFilterPanel';
 import DeviceTable from './components/DeviceTable';
+import ExpirationStatsModal from './components/ExpirationStatsModal';
 import {
     FleetTotalIcon,
+    FleetExpiringIcon,
     IconRefreshCustom,
 } from './OverviewIcons';
 import './map.css';
@@ -37,17 +39,20 @@ export default function OverviewPage() {
     const data = useOverviewData();
     const {
         devices, cruiseByImei, provinces, loading, refreshing, lastUpdated,
-        mapFilter, setMapFilter, distributorFilter, setDistributorFilter,
+        mapFilter, setMapFilter, toggleFilter, expDateFilter, applyExpMapFilter,
+        distributorFilter, setDistributorFilter,
         regionFilter, setRegionFilter, highlightDevice, setHighlightDevice,
         viewMode, setViewMode, isAdmin, isEn, onlineMap, distributorOptions,
         distributorStats, filteredDevices, regionFilteredDevices,
-        displayTotal, displayOnline, displayOffline, displayExpiring,
-        totalDevices, fetchAll, handleExport, setDrillDevices, drillDevices,
+        displayTotal, displayOnline, displayOffline, displayExpiring, expSummary,
+        totalDevices, fetchAll, handleExport, setDrillDevices, drillDevices, statDevices,
     } = data;
 
     const t = (vi, en) => (isEn ? en : vi);
     const mapCardRef = useRef(null);
     const [fullscreen, setFullscreen] = useState(false);
+    const [expModalOpen, setExpModalOpen] = useState(false);
+    const trackedExpCount = devices.filter((d) => Boolean(d?.date_exp)).length;
     const [mapHeight, setMapHeight] = useState(580);
 
     useEffect(() => {
@@ -132,6 +137,30 @@ export default function OverviewPage() {
                         disabled={loading || devices.length === 0}
                         isEn={isEn}
                     />
+                    <button
+                        type="button"
+                        className="ov-refresh-btn"
+                        onClick={() => setExpModalOpen(true)}
+                        disabled={loading || devices.length === 0}
+                    >
+                        <FleetExpiringIcon size={14} color="#d97706" />
+                        <span>{t('Thống kê hết hạn', 'Expiry Stats')}</span>
+                        {!loading && trackedExpCount > 0 && (
+                            <span
+                                style={{
+                                    background: '#fffbeb',
+                                    color: '#b45309',
+                                    border: '1px solid #fde68a',
+                                    borderRadius: 10,
+                                    padding: '0 6px',
+                                    fontSize: 11,
+                                    fontWeight: 700,
+                                }}
+                            >
+                                {trackedExpCount}
+                            </span>
+                        )}
+                    </button>
                     <ExcelDropdown
                         onExport={handleExport}
                         disabled={loading || devices.length === 0}
@@ -152,12 +181,26 @@ export default function OverviewPage() {
                 displayOnline={displayOnline}
                 displayOffline={displayOffline}
                 displayExpiring={displayExpiring}
+                expSummary={expSummary}
+                expDateFilter={expDateFilter}
+                onOpenExpStats={() => setExpModalOpen(true)}
                 distributorStats={distributorStats}
                 distributorFilter={distributorFilter}
                 mapFilter={mapFilter}
-                setMapFilter={setMapFilter}
+                setMapFilter={toggleFilter}
                 loading={loading}
                 isAdmin={isAdmin}
+                isEn={isEn}
+            />
+
+            <ExpirationStatsModal
+                open={expModalOpen}
+                onClose={() => setExpModalOpen(false)}
+                devices={devices}
+                onFilterMap={({ dateKey, status }) => {
+                    applyExpMapFilter({ dateKey, status });
+                    setExpModalOpen(false);
+                }}
                 isEn={isEn}
             />
 
@@ -184,7 +227,7 @@ export default function OverviewPage() {
                             devices={filteredDevices}
                             cruiseByImei={cruiseByImei}
                             height={mapHeight}
-                            forceAllDevices={mapFilter === 'online' || mapFilter === 'offline'}
+                            forceAllDevices={mapFilter === 'online' || mapFilter === 'offline' || (mapFilter === 'exp' && filteredDevices.length <= 300)}
                             highlightDevice={highlightDevice}
                             onDrillChange={setDrillDevices}
                         />

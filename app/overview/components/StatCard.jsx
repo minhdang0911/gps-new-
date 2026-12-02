@@ -21,6 +21,7 @@ export default function StatCard({
     pulseDot,
     percentage,
     progressColor,
+    actionHint,
     isEn,
 }) {
     return (
@@ -91,7 +92,7 @@ export default function StatCard({
                     <span className="ov-stat-action-hint" style={{ color: accentColor }}>
                         {active
                             ? (isEn ? '✕ Clear' : '✕ Bỏ lọc')
-                            : (isEn ? 'Map →' : 'Bản đồ →')
+                            : (actionHint || (isEn ? 'Map →' : 'Bản đồ →'))
                         }
                     </span>
                 )}

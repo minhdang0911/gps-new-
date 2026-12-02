@@ -8,29 +8,30 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import { getDevices } from '../../lib/api/devices';
+import {
+    getPaygpsDevicesExp,
+    buildPaygpsExpMap,
+    getCachedPaygpsExpMap,
+    saveCachedPaygpsExpMap,
+} from '../../lib/api/paygps';
 import { getCachedDevices, setCachedDevices } from '../../util/deviceCache';
 import api from '../../lib/api/axios';
 import { useAuthStore } from '../../stores/authStore';
 import { findNearest } from '../../util/geo';
 import { findDistrictForPoint } from '../../util/geoDistrict';
 import { exportOverviewExcel } from '../useOverviewExcel';
+import { getExpirationStatus, summarizeExpirations, toLocalDateKey } from '../util/expirationStats';
 import {
     MAX_DEVICE_LIMIT,
     ONLINE_THRESHOLD_MS,
-    EXPIRING_THRESHOLD_MS,
     OVERVIEW_AUTO_REFRESH_MS,
 } from '../../lib/constants';
 
 const PROVINCE_API = 'https://esgoo.net/api-tinhthanh/1/0.htm';
 
-const isExpiringSoon = (device) => {
-    if (!device?.date_exp) return false;
-    const diff = new Date(device.date_exp).getTime() - Date.now();
-    return diff > 0 && diff <= EXPIRING_THRESHOLD_MS;
-};
-
 export function useOverviewData() {
     const [devices, setDevices] = useState(() => getCachedDevices());
+    const [expByImei, setExpByImei] = useState(() => getCachedPaygpsExpMap());
     const [cruiseByImei, setCruiseByImei] = useState({});
     const [provinces, setProvinces] = useState([]);
     const [loading, setLoading] = useState(() => getCachedDevices().length === 0);
@@ -39,6 +40,8 @@ export function useOverviewData() {
     const [fullscreen, setFullscreen] = useState(false);
 
     const [mapFilter, setMapFilter] = useState('all');
+    const [expDateFilter, setExpDateFilter] = useState('');
+    const [expStatusFilter, setExpStatusFilter] = useState('all');
     const [distributorFilter, setDistributorFilter] = useState(null);
     const [regionFilter, setRegionFilter] = useState(null);
     const [drillDevices, setDrillDevices] = useState(null);
@@ -81,13 +84,20 @@ export function useOverviewData() {
         if (!silent && !hasCache) setLoading(true);
         else setRefreshing(true);
         try {
-            const [devRes, cruiseRes] = await Promise.all([
+            const [devRes, cruiseRes, expRes] = await Promise.all([
                 getDevices({ limit: MAX_DEVICE_LIMIT }),
                 api.get('last-cruise-list'),
+                getPaygpsDevicesExp().catch(() => ({ configured: false, devices: [] })),
             ]);
             const devList = devRes?.devices || devRes?.data || [];
             const cruiseList = cruiseRes?.data?.data || [];
             if (devList.length) setCachedDevices(devList);
+
+            if (expRes?.configured) {
+                const nextExpMap = buildPaygpsExpMap(expRes.devices);
+                setExpByImei(nextExpMap);
+                saveCachedPaygpsExpMap(nextExpMap);
+            }
 
             const byImei = {};
             cruiseList.forEach((c) => {
@@ -139,22 +149,35 @@ export function useOverviewData() {
         return map;
     }, [cruiseByImei]);
 
+    const devicesWithExp = useMemo(
+        () =>
+            devices.map((d) => {
+                const expInfo = d?.imei ? expByImei[String(d.imei).trim()] : null;
+                return {
+                    ...d,
+                    date_exp: expInfo?.date_exp || null,
+                    paygps_active: expInfo?.active ?? null,
+                };
+            }),
+        [devices, expByImei]
+    );
+
     const distributorOptions = useMemo(() => {
         if (!isAdmin) return [];
         const map = new Map();
-        devices.forEach((d) => {
+        devicesWithExp.forEach((d) => {
             const dist = d.distributor_id;
             if (dist?._id && !map.has(dist._id)) {
                 map.set(dist._id, { value: dist._id, label: dist.name || dist.username || dist._id });
             }
         });
         return [...map.values()].sort((a, b) => a.label.localeCompare(b.label, 'vi'));
-    }, [devices, isAdmin]);
+    }, [devicesWithExp, isAdmin]);
 
     const distributorStats = useMemo(() => {
-        if (!isAdmin || !devices.length) return [];
+        if (!isAdmin || !devicesWithExp.length) return [];
         const map = new Map();
-        devices.forEach((d) => {
+        devicesWithExp.forEach((d) => {
             const dist = d.distributor_id;
             const id = dist?._id || '__none__';
             const label = dist?.name || dist?.username || (dist ? dist._id : (isEn ? 'Unassigned' : 'Chưa phân đại lý'));
@@ -164,13 +187,27 @@ export function useOverviewData() {
             if (onlineMap.get(d.imei)) entry.online++;
         });
         return [...map.values()].map((e) => ({ ...e, offline: e.total - e.online })).sort((a, b) => b.total - a.total);
-    }, [devices, onlineMap, isAdmin, isEn]);
+    }, [devicesWithExp, onlineMap, isAdmin, isEn]);
 
     const filteredByMap = useMemo(() => {
-        if (mapFilter === 'online') return devices.filter((d) => onlineMap.get(d.imei));
-        if (mapFilter === 'offline') return devices.filter((d) => !onlineMap.get(d.imei));
-        return devices;
-    }, [devices, onlineMap, mapFilter]);
+        if (mapFilter === 'online') return devicesWithExp.filter((d) => onlineMap.get(d.imei));
+        if (mapFilter === 'offline') return devicesWithExp.filter((d) => !onlineMap.get(d.imei));
+        if (mapFilter === 'exp') {
+            return devicesWithExp.filter((d) => {
+                if (!d?.date_exp) return false;
+                if (expDateFilter && toLocalDateKey(d.date_exp) !== expDateFilter) return false;
+                if (expStatusFilter === 'expiring') {
+                    const { status } = getExpirationStatus(d.date_exp);
+                    return status === 'expired' || status === 'soon';
+                }
+                if (expStatusFilter !== 'all') {
+                    return getExpirationStatus(d.date_exp).status === expStatusFilter;
+                }
+                return true;
+            });
+        }
+        return devicesWithExp;
+    }, [devicesWithExp, onlineMap, mapFilter, expDateFilter, expStatusFilter]);
 
     const filteredByDistributor = useMemo(() => {
         if (!distributorFilter) return filteredByMap;
@@ -207,10 +244,38 @@ export function useOverviewData() {
     const displayTotal = statDevices.length;
     const displayOnline = useMemo(() => statDevices.filter((d) => onlineMap.get(d.imei)).length, [statDevices, onlineMap]);
     const displayOffline = displayTotal - displayOnline;
-    const displayExpiring = useMemo(() => statDevices.filter(isExpiringSoon).length, [statDevices]);
-    const totalDevices = devices.length;
+    const expSummary = useMemo(() => summarizeExpirations(statDevices), [statDevices]);
+    const totalTrackedExp = useMemo(() => devicesWithExp.filter((d) => Boolean(d?.date_exp)).length, [devicesWithExp]);
+    const displayExpiring = expSummary.expiredCount + expSummary.soonCount;
+    const totalDevices = devicesWithExp.length;
 
-    const toggleFilter = (mode) => setMapFilter((cur) => (cur === mode ? 'all' : mode));
+    const toggleFilter = useCallback((modeOrUpdater) => {
+        setMapFilter((cur) => {
+            const next =
+                typeof modeOrUpdater === 'function'
+                    ? modeOrUpdater(cur)
+                    : cur === modeOrUpdater
+                        ? 'all'
+                        : modeOrUpdater;
+            if (next !== 'exp') {
+                setExpDateFilter('');
+                setExpStatusFilter('all');
+            } else if (cur !== 'exp') {
+                setExpDateFilter('');
+                setExpStatusFilter('expiring');
+            } else if (cur !== 'exp') {
+                setExpDateFilter('');
+                setExpStatusFilter('expiring');
+            }
+            return next;
+        });
+    }, []);
+
+    const applyExpMapFilter = useCallback(({ dateKey = '', status = 'all' } = {}) => {
+        setExpDateFilter(dateKey);
+        setExpStatusFilter(status);
+        setMapFilter('exp');
+    }, []);
 
     const handleExport = (mode) => {
         let regionLabel = null;
@@ -229,12 +294,13 @@ export function useOverviewData() {
     };
 
     return {
-        devices, cruiseByImei, provinces, loading, refreshing, lastUpdated, fullscreen,
-        mapFilter, setMapFilter, toggleFilter, distributorFilter, setDistributorFilter,
+        devices: devicesWithExp, cruiseByImei, provinces, loading, refreshing, lastUpdated, fullscreen,
+        mapFilter, setMapFilter, toggleFilter, expDateFilter, expStatusFilter, applyExpMapFilter,
+        distributorFilter, setDistributorFilter,
         regionFilter, setRegionFilter, drillDevices, setDrillDevices, highlightDevice,
         setHighlightDevice, viewMode, setViewMode, isAdmin, isEn, onlineMap,
         distributorOptions, distributorStats, filteredDevices: filteredByDistributor,
         regionFilteredDevices, displayDevices, statDevices, displayTotal, displayOnline,
-        displayOffline, displayExpiring, totalDevices, toggleFullscreen, fetchAll, handleExport,
+        displayOffline, displayExpiring, expSummary, totalTrackedExp, totalDevices, toggleFullscreen, fetchAll, handleExport,
     };
 }

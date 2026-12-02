@@ -109,6 +109,7 @@ export default function DevicePopup({ device, cruise, onClose }) {
                                 ['ODO', cruise.mil != null ? `${cruise.mil.toLocaleString()} km` : '—'],
                                 ['ACC', cruise.acc === 1 ? 'Tắt máy' : 'Mở máy'],
                                 ['Cập nhật', formatDateTime(cruise.updatedAt || cruise.createdAt)],
+                                ...(device.date_exp ? [['Hết hạn', new Date(device.date_exp).toLocaleDateString('vi-VN')]] : []),
                             ].map(([k, v]) => (
                                 <tr key={k}>
                                     <td style={{ color: '#6b7280', padding: '3px 0', width: 80 }}>{k}</td>

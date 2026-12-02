@@ -36,6 +36,7 @@ export default function VietnamMapDrillDown({
     const { provinces, provinceGroups } = useProvinceDevices(devices, cruiseByImei);
     const { initSpatialIndex, groupProvinceVehicles } = useSpatialDistrict();
     const lastFittedProvinceIdRef = useRef(null);
+    const wasForceAllRef = useRef(false);
 
     const [level, setLevel] = useState('province');
     const [selectedProvince, setSelectedProvince] = useState(null);
@@ -142,29 +143,36 @@ export default function VietnamMapDrillDown({
     useEffect(() => {
         if (!L || !markersLayer) return;
         if (forceAllDevices) {
+            wasForceAllRef.current = true;
             showTileLayer();
             const bounds = drawIndividualDevicePins(L, markersLayer, devices, cruiseByImei, (d, c) => {
                 setPopupDevice(d); setPopupCruise(c);
             });
-            if (bounds.length && leafletMap) {
-                try { leafletMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 18, animate: true }); } catch {}
+            setPopupDevice(devices.length === 1 ? devices[0] : null);
+            setPopupCruise(devices.length === 1 ? (cruiseByImei[devices[0].imei] || null) : null);
+            if (bounds.length === 1 && leafletMap) {
+                try { leafletMap.setView(bounds[0], 15, { animate: true }); } catch {}
+            } else if (bounds.length > 1 && leafletMap) {
+                try { leafletMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 16, animate: true }); } catch {}
             }
             return;
         }
-
-        if (level === 'province') {
-            drawProvinceClusters(L, markersLayer, provinceGroups, handleSelectProvince);
-        } else if (level === 'district') {
+        if (wasForceAllRef.current) {
+            wasForceAllRef.current = false;
+            setPopupDevice(null);
+            setPopupCruise(null);
+            if (level === 'province') { hideTileLayer(); fitToVietnam(); }
+        }
+        if (level === 'province') drawProvinceClusters(L, markersLayer, provinceGroups, handleSelectProvince);
+        else if (level === 'district') {
             const bounds = drawDistrictClusters(L, markersLayer, districtGroups, handleSelectDistrict);
-            if (selectedProvince && lastFittedProvinceIdRef.current !== selectedProvince.id) {
-                focusProvinceView(selectedProvince, bounds);
-            }
+            if (selectedProvince && lastFittedProvinceIdRef.current !== selectedProvince.id) focusProvinceView(selectedProvince, bounds);
         } else if (level === 'device') {
             drawIndividualDevicePins(L, markersLayer, activeDistrictDevices, cruiseByImei, (d, c) => {
                 setPopupDevice(d); setPopupCruise(c);
             });
         }
-    }, [L, markersLayer, level, selectedProvince, provinceGroups, districtGroups, activeDistrictDevices, forceAllDevices, devices, cruiseByImei, handleSelectProvince, handleSelectDistrict, showTileLayer, leafletMap, focusProvinceView]);
+    }, [L, markersLayer, level, selectedProvince, provinceGroups, districtGroups, activeDistrictDevices, forceAllDevices, devices, cruiseByImei, handleSelectProvince, handleSelectDistrict, showTileLayer, hideTileLayer, fitToVietnam, leafletMap, focusProvinceView]);
 
     // Xử lý Highlight Device từ ô tìm kiếm
     useEffect(() => {
@@ -180,19 +188,14 @@ export default function VietnamMapDrillDown({
 
     // Dữ liệu bảng thống kê vùng
     const zoneStats = useMemo(() => {
-        if (level === 'province') {
-            return Object.values(provinceGroups).map(({ province, items }) => ({
-                id: province.id, name: province.full_name, total: items.length,
-                online: items.filter((i) => i.cruise?.acc !== 1).length,
-                offline: items.filter((i) => i.cruise?.acc === 1).length,
-            }));
-        }
-        return Object.values(districtGroups).map(({ district, items }) => ({
-            id: district.id || district.properties?.ma_huyen,
-            name: district.name || district.properties?.ten_huyen || 'Quận',
-            total: items.length,
-            online: items.filter((i) => i.cruise?.acc !== 1).length,
-            offline: items.filter((i) => i.cruise?.acc === 1).length,
+        const isProv = level === 'province';
+        const entries = Object.values(isProv ? provinceGroups : districtGroups);
+        return entries.map((entry) => ({
+            id: isProv ? entry.province.id : (entry.district.id || entry.district.properties?.ma_huyen),
+            name: isProv ? entry.province.full_name : (entry.district.name || entry.district.properties?.ten_huyen || 'Quận'),
+            total: entry.items.length,
+            online: entry.items.filter((i) => i.cruise?.acc !== 1).length,
+            offline: entry.items.filter((i) => i.cruise?.acc === 1).length,
         }));
     }, [level, provinceGroups, districtGroups]);
 
