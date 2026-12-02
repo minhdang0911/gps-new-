@@ -55,7 +55,7 @@ export default function OverviewStatsRow({
                 value={loading ? '—' : displayOnline.toLocaleString()}
                 percentage={displayTotal > 0 ? Math.round((displayOnline / displayTotal) * 100) : 0}
                 progressColor="#16a34a"
-                sub={displayTotal > 0 ? t(`${Math.round((displayOnline / displayTotal) * 100)}% hạm đội hoạt động`, `${Math.round((displayOnline / displayTotal) * 100)}% fleet active`) : null}
+                sub={displayTotal > 0 ? t(`${Math.round((displayOnline / displayTotal) * 100)}% thiết bị đang hoạt động`, `${Math.round((displayOnline / displayTotal) * 100)}% devices active`) : null}
                 accentColor="#16a34a"
                 badgeText={t('TRỰC TUYẾN', 'ONLINE')}
                 pulseDot
