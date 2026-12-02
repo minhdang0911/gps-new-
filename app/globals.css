@@ -72,3 +72,35 @@ body {
     font-style: normal;
     font-display: swap;
 }
+
+.ant-modal-root,
+.ant-modal-mask,
+.ant-drawer-mask {
+    z-index: 2100 !important;
+}
+
+.ant-modal-wrap,
+.ant-drawer-content-wrapper {
+    z-index: 2101 !important;
+}
+
+.ant-select-dropdown,
+.ant-picker-dropdown,
+.ant-dropdown,
+.ant-cascader-dropdown,
+.ant-mentions-dropdown {
+    z-index: 10500 !important;
+}
+
+.ant-popover {
+    z-index: 10550 !important;
+}
+
+.ant-tooltip {
+    z-index: 10600 !important;
+}
+
+.ant-message,
+.ant-notification {
+    z-index: 10700 !important;
+}

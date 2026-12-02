@@ -422,7 +422,3 @@
 .ov-table-row--odd {
     background: #fafafa;
 }
-
-.ant-picker-dropdown {
-    z-index: 2500 !important;
-}

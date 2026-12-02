@@ -373,18 +373,6 @@
     pointer-events: none;
 }
 
-.ant-modal-root,
-.ant-modal-mask,
-.ant-modal-wrap,
-.ant-modal {
-    z-index: 2000 !important;
-}
-
-/* (tuỳ chọn) đảm bảo nội dung modal luôn ở trên */
-.ant-modal-wrap {
-    position: fixed;
-}
-
 .iky-monitor__popup {
     position: relative;
     min-width: 360px;

@@ -68,7 +68,7 @@
     position: absolute;
     top: calc(100% + 6px);
     left: 0;
-    z-index: 2600;
+    z-index: 10500;
     display: flex;
     background: #ffffff;
     border: 1px solid #e2e8f0;
