@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback, useDeferredValue } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getDevices } from '../../lib/api/devices';
+import { getSharedPaygpsExpMap, getCachedPaygpsExpMap } from '../../lib/api/paygps';
 import { getCachedDevices, setCachedDevices } from '../../util/deviceCache';
 import { MAX_DEVICE_LIMIT } from '../../lib/constants';
 import { matchVehicleSearch } from '../../lib/search/canonicalVehicleSearch';
@@ -46,6 +47,22 @@ export function useMonitorDevices({ token, onDeviceSelectReset, onOpenPopup }) {
 
     const deviceList = devicesQuery.data?.devices || [];
     const loadingDevices = devicesQuery.isLoading && deviceList.length === 0;
+
+    const expQuery = useQuery({
+        queryKey: ['shared', 'paygps-exp', token],
+        enabled: !!token,
+        queryFn: async () => {
+            const res = await getSharedPaygpsExpMap();
+            return res?.map || {};
+        },
+        placeholderData: () => getCachedPaygpsExpMap(),
+        staleTime: 0,
+        gcTime: 10 * 60_000,
+        refetchOnMount: 'always',
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+    });
+    const expByImei = expQuery.data || {};
 
     useEffect(() => {
         if (!deviceList.length) return;
@@ -193,6 +210,7 @@ export function useMonitorDevices({ token, onDeviceSelectReset, onOpenPopup }) {
 
     return {
         deviceList,
+        expByImei,
         loadingDevices,
         selectedDevice,
         setSelectedDevice,

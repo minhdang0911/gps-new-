@@ -1,6 +1,12 @@
 import { useAuthStore } from '../../stores/authStore';
 
 const PAYGPS_EXP_CACHE_KEY = 'iky_paygps_exp_cache_v1';
+const PAYGPS_EXP_TS_KEY = 'iky_paygps_exp_ts_v1';
+const PAYGPS_EXP_STALE_MS = 5 * 60 * 1000;
+
+let memoryExpMap = null;
+let memoryExpFetchedAt = 0;
+let inflightSharedPromise = null;
 
 function getClientAccessToken() {
     if (typeof window !== 'undefined') {
@@ -11,21 +17,32 @@ function getClientAccessToken() {
 }
 
 export function getCachedPaygpsExpMap() {
+    if (memoryExpMap) return memoryExpMap;
     if (typeof window === 'undefined') return {};
     try {
         const raw = localStorage.getItem(PAYGPS_EXP_CACHE_KEY);
         if (!raw) return {};
         const parsed = JSON.parse(raw);
-        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            memoryExpMap = parsed;
+            const ts = Number(localStorage.getItem(PAYGPS_EXP_TS_KEY) || 0);
+            if (ts > 0) memoryExpFetchedAt = ts;
+            return parsed;
+        }
+        return {};
     } catch {
         return {};
     }
 }
 
-export function saveCachedPaygpsExpMap(expMap) {
-    if (typeof window === 'undefined' || !expMap || typeof expMap !== 'object') return;
+export function saveCachedPaygpsExpMap(expMap, fetchedAt = Date.now()) {
+    if (!expMap || typeof expMap !== 'object') return;
+    memoryExpMap = expMap;
+    memoryExpFetchedAt = fetchedAt;
+    if (typeof window === 'undefined') return;
     try {
         localStorage.setItem(PAYGPS_EXP_CACHE_KEY, JSON.stringify(expMap));
+        localStorage.setItem(PAYGPS_EXP_TS_KEY, String(fetchedAt));
     } catch {}
 }
 
@@ -67,4 +84,39 @@ export async function getPaygpsDevicesExp() {
         total: Number(data?.total || 0),
         devices: Array.isArray(data?.devices) ? data.devices : [],
     };
+}
+
+function isFreshExpCache() {
+    const cached = getCachedPaygpsExpMap();
+    if (!memoryExpFetchedAt) return false;
+    return Date.now() - memoryExpFetchedAt < PAYGPS_EXP_STALE_MS && cached && typeof cached === 'object';
+}
+
+export async function getSharedPaygpsExpMap({ force = false } = {}) {
+    if (!force && isFreshExpCache()) {
+        return { configured: true, map: memoryExpMap };
+    }
+
+    if (!force && inflightSharedPromise) {
+        return inflightSharedPromise;
+    }
+
+    const task = (async () => {
+        const res = await getPaygpsDevicesExp();
+        if (res?.configured) {
+            const nextMap = buildPaygpsExpMap(res.devices);
+            saveCachedPaygpsExpMap(nextMap, Date.now());
+            return { configured: true, map: nextMap };
+        }
+        return { configured: false, map: getCachedPaygpsExpMap() };
+    })();
+
+    inflightSharedPromise = task;
+    try {
+        return await task;
+    } finally {
+        if (inflightSharedPromise === task) {
+            inflightSharedPromise = null;
+        }
+    }
 }

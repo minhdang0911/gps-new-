@@ -9,10 +9,8 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import { getDevices } from '../../lib/api/devices';
 import {
-    getPaygpsDevicesExp,
-    buildPaygpsExpMap,
+    getSharedPaygpsExpMap,
     getCachedPaygpsExpMap,
-    saveCachedPaygpsExpMap,
 } from '../../lib/api/paygps';
 import { getCachedDevices, setCachedDevices } from '../../util/deviceCache';
 import api from '../../lib/api/axios';
@@ -79,7 +77,7 @@ export function useOverviewData() {
     }, []);
 
     // Tải dữ liệu thiết bị và cruise
-    const fetchAll = useCallback(async (silent = false) => {
+    const fetchAll = useCallback(async (silent = false, forceExp = false) => {
         const hasCache = getCachedDevices().length > 0;
         if (!silent && !hasCache) setLoading(true);
         else setRefreshing(true);
@@ -87,16 +85,14 @@ export function useOverviewData() {
             const [devRes, cruiseRes, expRes] = await Promise.all([
                 getDevices({ limit: MAX_DEVICE_LIMIT }),
                 api.get('last-cruise-list'),
-                getPaygpsDevicesExp().catch(() => ({ configured: false, devices: [] })),
+                getSharedPaygpsExpMap({ force: forceExp }).catch(() => ({ configured: false, map: {} })),
             ]);
             const devList = devRes?.devices || devRes?.data || [];
             const cruiseList = cruiseRes?.data?.data || [];
             if (devList.length) setCachedDevices(devList);
 
-            if (expRes?.configured) {
-                const nextExpMap = buildPaygpsExpMap(expRes.devices);
-                setExpByImei(nextExpMap);
-                saveCachedPaygpsExpMap(nextExpMap);
+            if (expRes?.configured && expRes.map) {
+                setExpByImei(expRes.map);
             }
 
             const byImei = {};
@@ -131,7 +127,7 @@ export function useOverviewData() {
             }).catch(() => {});
         }
 
-        const id = setInterval(() => fetchAll(true), OVERVIEW_AUTO_REFRESH_MS);
+        const id = setInterval(() => fetchAll(true, true), OVERVIEW_AUTO_REFRESH_MS);
         return () => clearInterval(id);
     }, []);
 

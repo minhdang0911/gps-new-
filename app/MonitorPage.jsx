@@ -216,6 +216,7 @@ const MonitorPage = () => {
                                 detailTab={detailTab} setDetailTab={setDetailTab}
                                 role={role} t={t} isRefreshing={isRefreshing}
                                 isStatusLoading={isStatusLoading} selectedDevice={devicesHook.selectedDevice}
+                                expByImei={devicesHook.expByImei}
                                 deviceInfo={telemetryHook.deviceInfo} liveTelemetry={telemetryHook.liveTelemetry}
                                 lastCruise={telemetryHook.lastCruise} batteryStatus={telemetryHook.batteryStatus}
                                 lastMqttAtRef={lastMqttAtRef} isEn={isEn} address={telemetryHook.address}

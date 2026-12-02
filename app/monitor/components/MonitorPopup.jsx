@@ -15,6 +15,7 @@ export default function MonitorPopup({
     isRefreshing,
     isStatusLoading,
     selectedDevice,
+    expByImei,
     deviceInfo,
     liveTelemetry,
     lastCruise,
@@ -84,6 +85,7 @@ export default function MonitorPopup({
                             ) : (
                                 <MonitorStatusTab
                                     selectedDevice={selectedDevice}
+                                    expByImei={expByImei}
                                     deviceInfo={deviceInfo}
                                     liveTelemetry={liveTelemetry}
                                     lastCruise={lastCruise}

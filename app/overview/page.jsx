@@ -168,7 +168,7 @@ export default function OverviewPage() {
                         regionCount={regionFilteredDevices.length}
                         isEn={isEn}
                     />
-                    <button className="ov-refresh-btn" onClick={() => fetchAll(true)} disabled={refreshing || loading}>
+                    <button className="ov-refresh-btn" onClick={() => fetchAll(true, true)} disabled={refreshing || loading}>
                         <IconRefreshCustom spinning={refreshing} size={14} />
                         {t('Làm mới', 'Refresh')}
                     </button>

@@ -5,9 +5,11 @@ import { formatFixedDateTime, parseTimToDate } from '../../util/time';
 import { toNumberOrNull } from '../../util/number';
 import { isDatBikeDevice, getDatBikeStateInfo } from '../../util/cruiseUtils';
 import { pickField, pickAcc, pickSpeed, pickBikeState, getDriverName } from '../util/monitorHelpers';
+import { formatDateKeyVN, getExpirationStatus, toLocalDateKey } from '../../overview/util/expirationStats';
 
 export default function MonitorStatusTab({
     selectedDevice,
+    expByImei = {},
     deviceInfo,
     liveTelemetry,
     lastCruise,
@@ -71,6 +73,20 @@ export default function MonitorStatusTab({
 
     const unknownPlateText = (t.list && t.list.unknownPlate) || (isEn ? 'No plate number' : 'Chưa có biển số');
     const driverName = getDriverName(info);
+    const expEntry = info?.imei ? expByImei[String(info.imei).trim()] : null;
+    const expDate = expEntry?.date_exp || null;
+    const expLabel = expDate ? formatDateKeyVN(toLocalDateKey(expDate)) : '';
+    const expInfo = expDate ? getExpirationStatus(expDate) : { status: 'none', daysLeft: null };
+    const expColor =
+        expInfo.status === 'expired' ? '#dc2626' : expInfo.status === 'soon' ? '#d97706' : '#16a34a';
+    const expCountdown =
+        expInfo.status === 'expired'
+            ? isEn
+                ? 'Expired'
+                : 'Đã hết hạn'
+            : isEn
+              ? `${expInfo.daysLeft} days left`
+              : `Còn ${expInfo.daysLeft} ngày`;
 
     return (
         <>
@@ -143,6 +159,17 @@ export default function MonitorStatusTab({
                     <span>
                         {`${latVal}, ${lonVal}`}{' '}
                         {gpsValNum === 1 && <span style={{ color: 'red', fontWeight: 600 }}>(*)</span>}
+                    </span>
+                ) : (
+                    NA_TEXT
+                )}
+            </div>
+
+            <div>
+                {isEn ? 'Expiration date:' : 'Ngày hết hạn:'}{' '}
+                {expDate ? (
+                    <span style={{ color: expColor, fontWeight: 600 }}>
+                        {expLabel} ({expCountdown})
                     </span>
                 ) : (
                     NA_TEXT
