@@ -113,6 +113,21 @@ const interpolateCatmullRomSegment = (
     return segmentCoordinates;
 };
 
+const calculateTurnAngleDeg = (pPrev, pCurr, pNext) => {
+    const latScale = METERS_PER_DEGREE_LATITUDE;
+    const meanLat = ((pCurr[0] + pPrev[0]) * Math.PI) / 360;
+    const lonScale = METERS_PER_DEGREE_LATITUDE * Math.cos(meanLat);
+    const ax = (pCurr[1] - pPrev[1]) * lonScale;
+    const ay = (pCurr[0] - pPrev[0]) * latScale;
+    const bx = (pNext[1] - pCurr[1]) * lonScale;
+    const by = (pNext[0] - pCurr[0]) * latScale;
+    const lenA = Math.hypot(ax, ay);
+    const lenB = Math.hypot(bx, by);
+    if (lenA < 1e-4 || lenB < 1e-4) return 0;
+    const cosTheta = Math.max(-1, Math.min(1, (ax * bx + ay * by) / (lenA * lenB)));
+    return (Math.acos(cosTheta) * 180) / Math.PI;
+};
+
 /**
  * Lam min polyline bang Centripetal Catmull-Rom Spline
  * @param {Array} rawCoordinates - Danh sach cac toa do [lat, lon] hoac {lat, lon}
@@ -122,7 +137,7 @@ const interpolateCatmullRomSegment = (
 export const smoothPolylineWithCatmullRom = (
     rawCoordinates,
     sampleIntervalMeters = 8,
-    maxInterpolationGapMeters = 350
+    maxInterpolationGapMeters = 50
 ) => {
     if (!rawCoordinates || rawCoordinates.length < 2) {
         return (rawCoordinates || []).map((coord) => [
@@ -179,9 +194,11 @@ export const smoothPolylineWithCatmullRom = (
         const pointThree = extendedPoints[pointIdx + 2];
 
         const segmentDistance = calculateCoordinateDistanceMeters(pointOne, pointTwo);
+        const turnAtOne = calculateTurnAngleDeg(pointZero, pointOne, pointTwo);
+        const turnAtTwo = calculateTurnAngleDeg(pointOne, pointTwo, pointThree);
 
-        // Neu doan qua dai (> maxInterpolationGapMeters) hoac qua ngan (< 3m), khong noi suy de tranh cong vo ly
-        if (segmentDistance > maxInterpolationGapMeters || segmentDistance < 3) {
+        // Khong noi suy qua doan dai, doan qua ngan hoac nga re goc nhon de tranh be cong lech khoi mat duong
+        if (segmentDistance > maxInterpolationGapMeters || segmentDistance < 3 || turnAtOne > 35 || turnAtTwo > 35) {
             smoothedPolyline.push(pointOne);
             continue;
         }

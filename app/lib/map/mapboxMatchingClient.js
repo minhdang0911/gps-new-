@@ -7,7 +7,6 @@
  *   triet tieu hoan toan cac vet cat xe cheo qua song, pho hay nha dan.
  */
 
-import { smoothPolylineWithCatmullRom } from './catmullRomCurve.js';
 import { calculateDistanceMeters } from './trajectorySimplifier.js';
 
 // Cache trong bo nho RAM de phan hoi 0ms khi tua slider hoac xem lai
@@ -79,7 +78,7 @@ const requestMapboxMatchingChunk = async (
             .join(';');
 
         const radiusQueryString = chunkPoints.map(() => String(matchingRadiusMeters)).join(';');
-        const requestUrl = `https://api.mapbox.com/matching/v5/mapbox/${routingProfile}/${coordinatesQueryString}?geometries=geojson&overview=full&tidy=true&radiuses=${radiusQueryString}&access_token=${mapboxAccessToken}`;
+        const requestUrl = `https://api.mapbox.com/matching/v5/mapbox/${routingProfile}/${coordinatesQueryString}?geometries=geojson&overview=full&tidy=false&radiuses=${radiusQueryString}&access_token=${mapboxAccessToken}`;
 
         const abortController = new AbortController();
         const timeoutHandle = setTimeout(() => abortController.abort(), 4500);
@@ -97,6 +96,19 @@ const requestMapboxMatchingChunk = async (
     } catch (_) {
         return null;
     }
+};
+
+const scoreMatchings = (matchings) => {
+    if (!Array.isArray(matchings) || matchings.length === 0) return -1;
+    let totalConf = 0;
+    let totalDist = 0;
+    for (let i = 0; i < matchings.length; i++) {
+        totalConf += Number(matchings[i].confidence ?? 0);
+        totalDist += Number(matchings[i].distance ?? 0);
+    }
+    const avgConf = totalConf / matchings.length;
+    const splitPenalty = (matchings.length - 1) * 0.25;
+    return avgConf - splitPenalty + Math.min(0.1, totalDist / 50000);
 };
 
 /**
@@ -133,7 +145,7 @@ const buildChronologicalBridgePoints = (
             .slice(startPointIndex, endPointIndex + 1)
             .map((pt) => [pt.lat ?? pt[0], pt.lon ?? pt[1]]);
         if (rawPointsSegment.length >= 2) {
-            return smoothPolylineWithCatmullRom(rawPointsSegment, 7, 300);
+            return rawPointsSegment;
         }
     }
 
@@ -227,22 +239,24 @@ export const matchTrajectoryWithMapbox = async (
         const currentChunk = waypointChunks[chunkIndex];
         const cursorTracker = { cursor: 0 };
 
-        // 1. Uu tien profile cycling (chuan duong de, ngo ngach xe may/EV VN)
         let subMatchings = await requestMapboxMatchingChunk(
             currentChunk,
             mapboxAccessToken,
-            'cycling',
-            32
+            'driving',
+            28
         );
 
-        // 2. Fallback sang driving neu cycling khong khop
-        if (!subMatchings) {
-            subMatchings = await requestMapboxMatchingChunk(
+        const drivingScore = scoreMatchings(subMatchings);
+        if (!subMatchings || subMatchings.length > 1 || drivingScore < 0.2) {
+            const cyclingMatchings = await requestMapboxMatchingChunk(
                 currentChunk,
                 mapboxAccessToken,
-                'driving',
-                35
+                'cycling',
+                32
             );
+            if (scoreMatchings(cyclingMatchings) >= drivingScore) {
+                subMatchings = cyclingMatchings;
+            }
         }
 
         if (subMatchings && subMatchings.length > 0) {

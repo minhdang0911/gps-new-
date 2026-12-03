@@ -157,10 +157,14 @@ export function useCruiseRouteLoader({
             mapToRawIndexRef.current = sample.indices;
             setMapRouteData(sample.points);
 
-            if (sample.points && sample.points.length >= 2) {
+            const snapSource = mapped.length > 4000
+                ? mapped.filter((_, idx) => idx === 0 || idx === mapped.length - 1 || idx % Math.ceil(mapped.length / 4000) === 0)
+                : mapped;
+
+            if (snapSource.length >= 2) {
                 setIsSnappingRoad(true);
                 setSnapProgress(5);
-                snapRouteToRoads(sample.points, {
+                snapRouteToRoads(snapSource, {
                     onProgress: (pct) => {
                         if (routeLoadSeqRef.current === loadSeq) setSnapProgress(pct);
                     },

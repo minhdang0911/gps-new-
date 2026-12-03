@@ -159,7 +159,7 @@ export const filterStationaryAndJumps = (
         if (isStationary) {
             if (!stationaryAnchorPoint) stationaryAnchorPoint = previousPoint;
             const distanceFromAnchor = calculateDistanceMeters(stationaryAnchorPoint, currentPoint);
-            const anchorRadiusMeters = isParked ? 220 : 80;
+            const anchorRadiusMeters = isParked ? 80 : 15;
             if (
                 distanceFromAnchor < anchorRadiusMeters ||
                 distanceFromPrevious < minMovingDistanceMeters

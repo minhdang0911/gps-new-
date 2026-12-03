@@ -9,6 +9,7 @@
  */
 
 import {
+    calculateDistanceMeters,
     filterStationaryAndJumps,
     simplifyTrajectoryAdaptive,
 } from './trajectorySimplifier.js';
@@ -16,6 +17,42 @@ import { matchTrajectoryWithMapbox } from './mapboxMatchingClient.js';
 import { smoothPolylineWithCatmullRom } from './catmullRomCurve.js';
 
 export { filterStationaryAndJumps };
+
+const isAcuteSpike = (a, b, c) => {
+    const dAB = calculateDistanceMeters(a, b);
+    const dBC = calculateDistanceMeters(b, c);
+    const dAC = calculateDistanceMeters(a, c);
+    if (dAB <= 0.5 || dBC <= 0.5 || dAB >= 45 || dBC >= 45) return false;
+    if (dAC >= 0.62 * (dAB + dBC)) return false;
+    const cosLat = Math.cos((b[0] * Math.PI) / 180);
+    const ax = (b[1] - a[1]) * cosLat;
+    const ay = b[0] - a[0];
+    const bx = (c[1] - b[1]) * cosLat;
+    const by = c[0] - b[0];
+    const dot = ax * bx + ay * by;
+    const mag = Math.hypot(ax, ay) * Math.hypot(bx, by);
+    return mag > 0 && dot / mag < -0.25;
+};
+
+export const pruneAcuteBacktrackSpikes = (coords) => {
+    if (!Array.isArray(coords) || coords.length < 3) return coords || [];
+    let current = coords.slice();
+    for (let pass = 0; pass < 2; pass++) {
+        const next = [current[0]];
+        let removed = false;
+        for (let i = 1; i < current.length - 1; i++) {
+            if (isAcuteSpike(next[next.length - 1], current[i], current[i + 1])) {
+                removed = true;
+                continue;
+            }
+            next.push(current[i]);
+        }
+        next.push(current[current.length - 1]);
+        current = next;
+        if (!removed) break;
+    }
+    return current;
+};
 
 /**
  * Xu ly lo trinh bam sat mat duong thuc te va uon cong mem mai nhu app tai xe (Grab/Google Maps)
@@ -43,9 +80,9 @@ export const snapRouteToRoads = async (rawPoints, snapOptions = {}) => {
     // Buoc 2: Don gian hoa quy dao bang RDP va Turning Angles
     // Nen 4,000+ diem xuong ~120-180 diem dinh hinh duong (giam 96% so diem ma 0 lam mat goc re)
     const simplifiedWaypoints = simplifyTrajectoryAdaptive(cleanedTelemetryPoints, {
-        epsilonMeters: 10,
-        minTurnAngleDeg: 12,
-        maxGapMeters: 260,
+        epsilonMeters: 6,
+        minTurnAngleDeg: 10,
+        maxGapMeters: 180,
     });
 
     const mapboxAccessToken = (
@@ -54,8 +91,6 @@ export const snapRouteToRoads = async (rawPoints, snapOptions = {}) => {
         ''
     ).trim();
 
-    // Buoc 3: Khop mat duong bang Mapbox Map Matching (chi ton 1-2 request thay vi 50-60 request)
-    // Tich hop co che cau noi GPS goc giua cac khoang trong de khong bao gio cat cheo qua song/nha
     let roadMatchedCoordinates = null;
 
     if (mapboxAccessToken && simplifiedWaypoints.length >= 2) {
@@ -72,28 +107,19 @@ export const snapRouteToRoads = async (rawPoints, snapOptions = {}) => {
         }
     }
 
-    // Neu khong co token Mapbox hoac loi mang, su dung quy dao GPS goc da duoc loc sach
-    const baseCoordinates =
-        roadMatchedCoordinates && roadMatchedCoordinates.length >= 2
-            ? roadMatchedCoordinates
-            : cleanedTelemetryPoints.map((point) => [
-                  point.lat ?? point[0],
-                  point.lon ?? point[1],
-              ]);
-
-    // Buoc 4: Uon cong mem mai bang Centripetal Catmull-Rom Spline (alpha = 0.5)
-    // Giup quy dao luon theo do cong cua duong nhu Grab/Be/Google Maps
-    const finalizedSmoothPolyline = smoothPolylineWithCatmullRom(
-        baseCoordinates,
-        7,
-        320
-    );
-
     if (typeof snapOptions.onProgress === 'function') {
         snapOptions.onProgress(100);
     }
 
-    return finalizedSmoothPolyline.length >= 2
-        ? finalizedSmoothPolyline
-        : baseCoordinates;
+    if (roadMatchedCoordinates && roadMatchedCoordinates.length >= 2) {
+        return pruneAcuteBacktrackSpikes(roadMatchedCoordinates);
+    }
+
+    const fallbackCoordinates = cleanedTelemetryPoints.map((point) => [
+        point.lat ?? point[0],
+        point.lon ?? point[1],
+    ]);
+    const prunedFallback = pruneAcuteBacktrackSpikes(fallbackCoordinates);
+    const smoothedFallback = smoothPolylineWithCatmullRom(prunedFallback, 8, 50);
+    return smoothedFallback.length >= 2 ? smoothedFallback : prunedFallback;
 };
