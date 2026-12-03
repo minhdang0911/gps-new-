@@ -1,0 +1,161 @@
+.iky-exp-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 32px;
+    background:
+        radial-gradient(circle at 20% 18%, rgba(186, 230, 253, 0.55) 0%, transparent 45%),
+        radial-gradient(circle at 82% 82%, rgba(254, 215, 170, 0.55) 0%, transparent 48%),
+        linear-gradient(155deg, #f8fbff 0%, #eff6ff 55%, #fff7ed 100%);
+    overflow-y: auto;
+}
+
+.iky-exp-card {
+    width: 100%;
+    max-width: 780px;
+    box-sizing: border-box;
+    margin: auto;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: 28px;
+    padding: 36px 44px 40px;
+    text-align: center;
+    box-shadow: 0 24px 56px rgba(15, 23, 42, 0.08);
+    backdrop-filter: blur(8px);
+}
+
+.iky-exp-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 16px;
+    border-radius: 999px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #c2410c;
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    margin-bottom: 8px;
+}
+
+.iky-exp-pill-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: #ef4444;
+    box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.16);
+}
+
+.iky-exp-mascot-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    margin: 6px auto 10px;
+}
+
+.iky-exp-mascot-svg {
+    max-width: 100%;
+    height: auto;
+    overflow: visible;
+}
+
+.iky-ev-rider-bob {
+    transform-origin: 320px 170px;
+    animation: ikyEvRiderBob 3.2s ease-in-out infinite;
+}
+
+.iky-ev-human-blink {
+    transform-origin: 316px 89px;
+    animation: ikyEvBlink 4.2s infinite;
+}
+
+.iky-ev-blink-warn {
+    animation: ikyEvWarn 1.4s ease-in-out infinite;
+}
+
+.iky-ev-lock-bob {
+    animation: ikyEvLockBob 2.6s ease-in-out infinite;
+}
+
+.iky-exp-device-meta {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin: 4px 0 16px;
+}
+
+.iky-exp-meta-chip {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #334155;
+    background: #f1f5f9;
+    padding: 6px 14px;
+    border-radius: 10px;
+}
+
+.iky-exp-meta-chip--danger {
+    color: #b91c1c;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+}
+
+.iky-exp-title {
+    margin: 0 0 10px;
+    font-size: 25px;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.3;
+}
+
+.iky-exp-desc {
+    margin: 0 auto;
+    max-width: 560px;
+    font-size: 15px;
+    color: #475569;
+    line-height: 1.6;
+}
+
+@media (max-width: 768px) {
+    .iky-exp-overlay {
+        padding: 16px;
+    }
+
+    .iky-exp-card {
+        padding: 24px 18px 26px;
+        border-radius: 20px;
+    }
+
+    .iky-exp-title {
+        font-size: 20px;
+    }
+
+    .iky-exp-desc {
+        font-size: 13.5px;
+    }
+}
+
+@keyframes ikyEvRiderBob {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-2.5px); }
+}
+
+@keyframes ikyEvBlink {
+    0%, 92%, 100% { transform: scaleY(1); }
+    96% { transform: scaleY(0.12); }
+}
+
+@keyframes ikyEvWarn {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+}
+
+@keyframes ikyEvLockBob {
+    0%, 100% { transform: translate(152px, 30px); }
+    50% { transform: translate(152px, 24px); }
+}

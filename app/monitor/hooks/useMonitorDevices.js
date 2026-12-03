@@ -7,6 +7,7 @@ import { getSharedPaygpsExpMap, getCachedPaygpsExpMap } from '../../lib/api/payg
 import { getCachedDevices, setCachedDevices, subscribeDevicesSync } from '../../util/deviceCache';
 import { MAX_DEVICE_LIMIT } from '../../lib/constants';
 import { matchVehicleSearch } from '../../lib/search/canonicalVehicleSearch';
+import { matchesDeviceExpirationFilter } from '../util/monitorExpiration';
 
 export function useMonitorDevices({ token, onDeviceSelectReset, onOpenPopup }) {
     const queryClient = useQueryClient();
@@ -20,6 +21,7 @@ export function useMonitorDevices({ token, onDeviceSelectReset, onOpenPopup }) {
     const [searchText, setSearchText] = useState('');
     const deferredSearchText = useDeferredValue(searchText);
     const [statusFilter, setStatusFilter] = useState('all');
+    const [expFilter, setExpFilter] = useState('all');
 
     const devicesQuery = useQuery({
         queryKey: ['monitor', 'devices', token],
@@ -146,45 +148,34 @@ export function useMonitorDevices({ token, onDeviceSelectReset, onOpenPopup }) {
 
     const filteredDevices = useMemo(() => {
         if (!deviceList?.length) return [];
+        const matchesFilters = (d) => {
+            const isOnline = d.status === 10;
+            if (statusFilter === 'online' && !isOnline) return false;
+            if (statusFilter === 'offline' && isOnline) return false;
+            return matchesDeviceExpirationFilter(d, expByImei, expFilter);
+        };
+
         const rawKw = (searchText || '').trim();
         if (!rawKw) {
-            return deviceList.filter((d) => {
-                const isOnline = d.status === 10;
-                if (statusFilter === 'online') return isOnline;
-                if (statusFilter === 'offline') return !isOnline;
-                return true;
-            });
+            return deviceList.filter(matchesFilters);
         }
 
         const kwLower = rawKw.toLowerCase();
-
         const directMatches = deviceList.filter((d) => {
+            if (!matchesFilters(d)) return false;
             const plate = (d.license_plate || '').toLowerCase();
             const imei = (d.imei || '').toLowerCase();
             const phone = (d.phone_number || '').toLowerCase();
             const driver = (d.driver || '').toLowerCase();
-
-            const match = plate.includes(kwLower) || imei.includes(kwLower) || phone.includes(kwLower) || driver.includes(kwLower);
-            const isOnline = d.status === 10;
-            let matchStatus = true;
-            if (statusFilter === 'online') matchStatus = isOnline;
-            if (statusFilter === 'offline') matchStatus = !isOnline;
-            return match && matchStatus;
+            return plate.includes(kwLower) || imei.includes(kwLower) || phone.includes(kwLower) || driver.includes(kwLower);
         });
 
         if (directMatches.length > 0) {
             return directMatches;
         }
 
-        return deviceList.filter((d) => {
-            const match = matchVehicleSearch(d, rawKw, { allowFuzzy: true });
-            const isOnline = d.status === 10;
-            let matchStatus = true;
-            if (statusFilter === 'online') matchStatus = isOnline;
-            if (statusFilter === 'offline') matchStatus = !isOnline;
-            return match && matchStatus;
-        });
-    }, [deviceList, searchText, statusFilter]);
+        return deviceList.filter((d) => matchesFilters(d) && matchVehicleSearch(d, rawKw, { allowFuzzy: true }));
+    }, [deviceList, searchText, statusFilter, expFilter, expByImei]);
 
     const listContainerRef = useRef(null);
 
@@ -192,7 +183,7 @@ export function useMonitorDevices({ token, onDeviceSelectReset, onOpenPopup }) {
         if (listContainerRef.current) {
             listContainerRef.current.scrollTop = 0;
         }
-    }, [searchText, statusFilter]);
+    }, [searchText, statusFilter, expFilter]);
 
     const handleSelectDevice = useCallback(async (device) => {
         if (!device) return;
@@ -246,6 +237,8 @@ export function useMonitorDevices({ token, onDeviceSelectReset, onOpenPopup }) {
         setSearchText,
         statusFilter,
         setStatusFilter,
+        expFilter,
+        setExpFilter,
         filteredDevices,
         listContainerRef,
         handleSelectDevice,

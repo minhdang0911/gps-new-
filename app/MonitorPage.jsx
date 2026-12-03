@@ -8,14 +8,14 @@ import { useIsEn } from './hooks/useLang';
 import { useAuthStore } from './stores/authStore';
 import { toLocalDateTimeInput } from './util/time';
 import { isMqttAlive } from './monitor/util/monitorHelpers';
-
+import { getDeviceExpirationInfo, buildCruiseHistoryFilter } from './monitor/util/monitorExpiration';
 import { useMonitorDevices } from './monitor/hooks/useMonitorDevices';
 import { useMonitorLeafletMap } from './monitor/hooks/useMonitorLeafletMap';
 import { useMonitorTelemetry } from './monitor/hooks/useMonitorTelemetry';
 import { useMonitorControl } from './monitor/hooks/useMonitorControl';
-
 import MonitorSidebar from './monitor/components/MonitorSidebar';
 import MonitorPopup from './monitor/components/MonitorPopup';
+import MonitorExpiredOverlay from './monitor/components/MonitorExpiredOverlay';
 
 import vi from './locales/vi.json';
 import en from './locales/en.json';
@@ -127,37 +127,19 @@ const MonitorPage = () => {
     }, [devicesHook.deviceList, historyDeviceId, historyStart, historyEnd]);
 
     const handleSaveHistoryFilter = () => {
-        setHistoryMessage('');
-        setHistoryMessageType('');
-
-        if (!historyDeviceId || !historyStart || !historyEnd) {
-            setHistoryMessage(t.history.errorMissing);
-            setHistoryMessageType('error');
-            return;
-        }
-
-        const startDate = new Date(historyStart);
-        const endDate = new Date(historyEnd);
-
-        if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
-            setHistoryMessage(t.history.errorInvalidDate);
-            setHistoryMessageType('error');
-            return;
-        }
-
-        if (endDate < startDate) {
-            setHistoryMessage(t.history.errorEndBeforeStart);
-            setHistoryMessageType('error');
-            return;
-        }
-
-        const filter = {
+        const imei = devicesHook.deviceList.find((d) => d._id === historyDeviceId)?.imei || '';
+        const { error, filter } = buildCruiseHistoryFilter({
             deviceId: historyDeviceId,
-            imei: devicesHook.deviceList.find((d) => d._id === historyDeviceId)?.imei || '',
+            imei,
             start: historyStart,
             end: historyEnd,
-        };
-
+            errorMessages: t.history,
+        });
+        if (error) {
+            setHistoryMessage(error);
+            setHistoryMessageType('error');
+            return;
+        }
         try {
             localStorage.setItem('iky_cruise_filter', JSON.stringify(filter));
             router.push('/cruise');
@@ -180,11 +162,21 @@ const MonitorPage = () => {
     const isRefreshing = loadingDeviceInfo || loadingCruise || loadingBattery || telemetryHook.loadingAddress;
     const isStatusLoading = !devicesHook.selectedDevice || loadingDeviceInfo || loadingCruise;
     const isBatteryLoading = !devicesHook.selectedDevice || loadingBattery;
+    const selectedExp = getDeviceExpirationInfo(devicesHook.selectedDevice, devicesHook.expByImei);
+
+    useEffect(() => {
+        if (!selectedExp.isExpired) {
+            requestAnimationFrame(() => {
+                mapHook.mapRef?.current?.invalidateSize?.();
+                mapHook.updatePopupPosition?.(true);
+            });
+        }
+    }, [selectedExp.isExpired, mapHook.mapRef, mapHook.updatePopupPosition]);
 
     return (
         <>
             <MqttConnector
-                imei={devicesHook.selectedDevice?.imei}
+                imei={selectedExp.isExpired ? undefined : devicesHook.selectedDevice?.imei}
                 onMessage={telemetryHook.handleMqttMessage}
                 onClientReady={(client) => { controlHook.mqttClientRef.current = client; }}
             />
@@ -194,8 +186,9 @@ const MonitorPage = () => {
                     t={t} isEn={isEn} leftTab={leftTab} setLeftTab={setLeftTab}
                     searchText={devicesHook.searchText} setSearchText={devicesHook.setSearchText}
                     statusFilter={devicesHook.statusFilter} setStatusFilter={devicesHook.setStatusFilter}
+                    expFilter={devicesHook.expFilter} setExpFilter={devicesHook.setExpFilter}
                     filteredDevices={devicesHook.filteredDevices} loadingDevices={devicesHook.loadingDevices}
-                    selectedDevice={devicesHook.selectedDevice} socByImei={telemetryHook.socByImei}
+                    selectedDevice={devicesHook.selectedDevice} socByImei={telemetryHook.socByImei} expByImei={devicesHook.expByImei}
                     handleSelectDevice={(d) => { devicesHook.handleSelectDevice(d); mapHook.setShowPopup(true); }}
                     listContainerRef={devicesHook.listContainerRef}
                     historyDeviceId={historyDeviceId} setHistoryDeviceId={setHistoryDeviceId}
@@ -208,28 +201,40 @@ const MonitorPage = () => {
 
                 <section className="iky-monitor__center">
                     <div className="iky-monitor__map">
-                        <div id="iky-map" className="iky-monitor__map-inner" />
-
-                        {mapHook.showPopup && (
-                            <MonitorPopup
-                                popupWrapperRef={mapHook.popupWrapperRef}
-                                detailTab={detailTab} setDetailTab={setDetailTab}
-                                role={role} t={t} isRefreshing={isRefreshing}
-                                isStatusLoading={isStatusLoading} selectedDevice={devicesHook.selectedDevice}
-                                expByImei={devicesHook.expByImei}
-                                deviceInfo={telemetryHook.deviceInfo} liveTelemetry={telemetryHook.liveTelemetry}
-                                lastCruise={telemetryHook.lastCruise} batteryStatus={telemetryHook.batteryStatus}
-                                lastMqttAtRef={lastMqttAtRef} isEn={isEn} address={telemetryHook.address}
-                                deprecatedAddress={telemetryHook.deprecatedAddress}
-                                loadingAddress={telemetryHook.loadingAddress}
-                                addressError={telemetryHook.addressError} cruiseError={telemetryHook.cruiseError}
-                                isConnected={controlHook.isConnected} deviceStatusClass={deviceStatusClass}
-                                isLocked={isLocked} deviceStatusText={deviceStatusText}
-                                handleConfirmLock={controlHook.handleConfirmLock}
-                                handleConfirmUnlock={controlHook.handleConfirmUnlock}
-                                lockLoading={controlHook.lockLoading} pendingAction={controlHook.pendingAction}
-                                lockError={controlHook.lockError} isBatteryLoading={isBatteryLoading}
+                        <div
+                            id="iky-map"
+                            className="iky-monitor__map-inner"
+                            style={selectedExp.isExpired ? { visibility: 'hidden', pointerEvents: 'none' } : undefined}
+                        />
+                        {selectedExp.isExpired ? (
+                            <MonitorExpiredOverlay
+                                device={devicesHook.selectedDevice}
+                                expDateLabel={selectedExp.expDateLabel}
+                                daysLeft={selectedExp.daysLeft}
+                                isEn={isEn}
                             />
+                        ) : (
+                            mapHook.showPopup && (
+                                <MonitorPopup
+                                    popupWrapperRef={mapHook.popupWrapperRef}
+                                    detailTab={detailTab} setDetailTab={setDetailTab}
+                                    role={role} t={t} isRefreshing={isRefreshing}
+                                    isStatusLoading={isStatusLoading} selectedDevice={devicesHook.selectedDevice}
+                                    expByImei={devicesHook.expByImei}
+                                    deviceInfo={telemetryHook.deviceInfo} liveTelemetry={telemetryHook.liveTelemetry}
+                                    lastCruise={telemetryHook.lastCruise} batteryStatus={telemetryHook.batteryStatus}
+                                    lastMqttAtRef={lastMqttAtRef} isEn={isEn} address={telemetryHook.address}
+                                    deprecatedAddress={telemetryHook.deprecatedAddress}
+                                    loadingAddress={telemetryHook.loadingAddress}
+                                    addressError={telemetryHook.addressError} cruiseError={telemetryHook.cruiseError}
+                                    isConnected={controlHook.isConnected} deviceStatusClass={deviceStatusClass}
+                                    isLocked={isLocked} deviceStatusText={deviceStatusText}
+                                    handleConfirmLock={controlHook.handleConfirmLock}
+                                    handleConfirmUnlock={controlHook.handleConfirmUnlock}
+                                    lockLoading={controlHook.lockLoading} pendingAction={controlHook.pendingAction}
+                                    lockError={controlHook.lockError} isBatteryLoading={isBatteryLoading}
+                                />
+                            )
                         )}
                     </div>
                 </section>

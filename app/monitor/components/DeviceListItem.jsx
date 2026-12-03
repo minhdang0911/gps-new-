@@ -4,6 +4,7 @@ import React from 'react';
 import { message } from 'antd';
 import BatteryBadge from './BatteryBadge';
 import { getDriverName } from '../util/monitorHelpers';
+import { formatExpirationBadge } from '../util/monitorExpiration';
 
 const highlightText = (text, keyword) => {
     if (!text || !keyword || !keyword.trim()) return text;
@@ -33,9 +34,10 @@ const highlightText = (text, keyword) => {
     );
 };
 
-const DeviceListItem = React.memo(({ d, idx, isActive, socForItem, isEn, unknownPlateText, phoneLabel, onSelectDevice, searchText }) => {
+const DeviceListItem = React.memo(({ d, idx, isActive, socForItem, expEntry, isEn, unknownPlateText, phoneLabel, onSelectDevice, searchText }) => {
     const driverName = getDriverName(d);
     const NA_TEXT = isEn ? 'N/A' : 'Chưa rõ';
+    const expBadge = formatExpirationBadge(expEntry?.date_exp, isEn);
 
     return (
         <div
@@ -105,6 +107,14 @@ const DeviceListItem = React.memo(({ d, idx, isActive, socForItem, isEn, unknown
                             {isEn ? 'Driver' : 'Lái xe'}:{' '}
                             {highlightText(driverName || NA_TEXT, searchText)}
                         </span>
+                        {expBadge && (
+                            <>
+                                <span className="dot">•</span>
+                                <span style={{ color: expBadge.color, fontWeight: 600 }}>
+                                    {isEn ? 'Expiration date:' : 'Ngày hết hạn:'} {expBadge.text}
+                                </span>
+                            </>
+                        )}
                     </div>
                 </div>
             </div>

@@ -13,10 +13,13 @@ export default function MonitorSidebar({
     setSearchText,
     statusFilter,
     setStatusFilter,
+    expFilter = 'all',
+    setExpFilter,
     filteredDevices,
     loadingDevices,
     selectedDevice,
     socByImei,
+    expByImei = {},
     handleSelectDevice,
     listContainerRef,
     historyDeviceId,
@@ -83,6 +86,22 @@ export default function MonitorSidebar({
                             </select>
                         </div>
 
+                        <div className="iky-monitor__left-section">
+                            <div className="iky-monitor__left-label">
+                                {isEn ? 'Service term' : 'Thời hạn dịch vụ'}
+                            </div>
+                            <select
+                                className="iky-monitor__select"
+                                value={expFilter}
+                                onChange={(e) => setExpFilter?.(e.target.value)}
+                            >
+                                <option value="all">{t.filter.statusAll}</option>
+                                <option value="active">{isEn ? 'Active (> 30 days)' : 'Đang hiệu lực (> 30 ngày)'}</option>
+                                <option value="soon">{isEn ? 'Expiring soon (≤ 30 days)' : 'Sắp hết hạn (≤ 30 ngày)'}</option>
+                                <option value="expired">{isEn ? 'Expired' : 'Đã hết hạn'}</option>
+                            </select>
+                        </div>
+
                         <div className="iky-monitor__left-section iky-monitor__left-section--list">
                             <div className="iky-monitor__left-label">
                                 {t.list.label}{' '}
@@ -104,6 +123,7 @@ export default function MonitorSidebar({
                                             idx={idx}
                                             isActive={selectedDevice?._id === d._id}
                                             socForItem={socByImei[d.imei]}
+                                            expEntry={d?.imei ? expByImei[String(d.imei).trim()] : null}
                                             isEn={isEn}
                                             unknownPlateText={t.list.unknownPlate}
                                             phoneLabel={t.list.phoneLabel}
