@@ -168,7 +168,7 @@ const removeGpsJumps = (pts, maxJumpM = 60) => {
         const dPrevCurr = distanceMeters(prev, curr);
 
         if (dPrevCurr > maxJumpM) {
-            // Kiểm tra cửa sổ 1..4 điểm tiếp theo xem tọa độ có quay về gần prev không (bẫy cụm nhiễu nhiều điểm liên tiếp)
+            // Kiểm tra cửa sổ 1..6 điểm tiếp theo xem tọa độ có quay về gần prev không
             let returnedIdx = -1;
             const maxLookahead = stationary ? 6 : 2;
             for (let step = 1; step <= maxLookahead && i + step < pts.length; step++) {

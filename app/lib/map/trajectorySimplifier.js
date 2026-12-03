@@ -140,6 +140,7 @@ export const filterStationaryAndJumps = (
 
     // Giai doan 1: Gom cum dung yen / tat may theo mo neo stationaryAnchor
     const stage1Filtered = [];
+    const clusterSizes = [];
     let stationaryAnchorPoint = null;
 
     for (let index = 0; index < validPoints.length; index++) {
@@ -149,6 +150,7 @@ export const filterStationaryAndJumps = (
 
         if (stage1Filtered.length === 0) {
             stage1Filtered.push(currentPoint);
+            clusterSizes.push(1);
             if (isStationary) stationaryAnchorPoint = currentPoint;
             continue;
         }
@@ -164,9 +166,7 @@ export const filterStationaryAndJumps = (
                 distanceFromAnchor < anchorRadiusMeters ||
                 distanceFromPrevious < minMovingDistanceMeters
             ) {
-                continue;
-            }
-            if (distanceFromPrevious > maxJumpDistanceMeters) {
+                clusterSizes[clusterSizes.length - 1] += 1;
                 continue;
             }
             stationaryAnchorPoint = currentPoint;
@@ -178,9 +178,10 @@ export const filterStationaryAndJumps = (
         }
 
         stage1Filtered.push(currentPoint);
+        clusterSizes.push(1);
     }
 
-    // Giai doan 2: Loai bo cac diem nhay ping-pong dot bien
+    // Giai doan 2: Loai bo cac diem nhay ping-pong dot bien (bo qua cum dung ben vung >= 3 ban ghi)
     const cleanedOutput = [stage1Filtered[0]];
     let cursorIndex = 1;
     while (cursorIndex < stage1Filtered.length - 1) {
@@ -189,7 +190,7 @@ export const filterStationaryAndJumps = (
         const distanceStep = calculateDistanceMeters(previousKept, currentCandidate);
         const isStationary = isTelemetryStationary(currentCandidate);
 
-        if (distanceStep > 35) {
+        if (distanceStep > 35 && (clusterSizes[cursorIndex] || 1) < 3) {
             let returnIndex = -1;
             const maxLookAhead = isStationary ? 5 : 2;
             for (
