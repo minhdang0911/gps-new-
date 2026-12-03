@@ -216,7 +216,7 @@ export default function OverviewPage() {
                             devices={filteredDevices}
                             cruiseByImei={cruiseByImei}
                             height={mapHeight}
-                            forceAllDevices={mapFilter === 'online' || mapFilter === 'offline' || (mapFilter === 'exp' && filteredDevices.length <= 300)}
+                            forceAllDevices={(mapFilter === 'online' || mapFilter === 'offline' || mapFilter === 'exp') && filteredDevices.length <= 500}
                             highlightDevice={highlightDevice}
                             onDrillChange={setDrillDevices}
                         />

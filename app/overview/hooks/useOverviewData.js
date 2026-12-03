@@ -19,6 +19,7 @@ import { findNearest } from '../../util/geo';
 import { findDistrictForPoint } from '../../util/geoDistrict';
 import { exportOverviewExcel } from '../useOverviewExcel';
 import { getExpirationStatus, matchesPeriodKey, summarizeExpirations, toLocalDateKey } from '../util/expirationStats';
+import { loadOverviewIdbCache, saveOverviewIdbCache } from '../util/overviewIdbCache';
 import {
     MAX_DEVICE_LIMIT,
     ONLINE_THRESHOLD_MS,
@@ -57,6 +58,7 @@ export function useOverviewData() {
     const [drillDevices, setDrillDevices] = useState(null);
     const [highlightDevice, setHighlightDevice] = useState(null);
     const [viewMode, setViewMode] = useState('map');
+    const hasLiveFetchRef = useRef(false);
 
     const pathname = usePathname();
     const user = useAuthStore((s) => s.user);
@@ -113,9 +115,11 @@ export function useOverviewData() {
                 if (imei) byImei[imei] = c;
             });
 
+            hasLiveFetchRef.current = true;
             setDevices(devList);
             setCruiseByImei(byImei);
             try { sessionStorage.setItem(CRUISE_CACHE_KEY, JSON.stringify(byImei)); } catch {}
+            saveOverviewIdbCache({ devices: devList, cruiseByImei: byImei });
             setLastUpdated(new Date());
         } catch (e) {
             console.error('[useOverviewData] Fetch error:', e);
@@ -127,7 +131,21 @@ export function useOverviewData() {
 
     // Khởi tạo và auto refresh 5 phút
     useEffect(() => {
-        fetchAll(devices.length > 0);
+        const missingDevices = devices.length === 0;
+        const missingCruise = Object.keys(cruiseByImei).length === 0;
+        if (missingDevices || missingCruise) {
+            loadOverviewIdbCache().then((cached) => {
+                if (hasLiveFetchRef.current || !cached) return;
+                if (missingDevices && cached.devices?.length) {
+                    setDevices(cached.devices);
+                    setLoading(false);
+                }
+                if (missingCruise && Object.keys(cached.cruiseByImei || {}).length) {
+                    setCruiseByImei(cached.cruiseByImei);
+                }
+            });
+        }
+        fetchAll(!missingDevices);
         const cached = localStorage.getItem('iky_provinces_cache');
         if (cached) {
             try { setProvinces(JSON.parse(cached)); } catch (_) {}
@@ -171,31 +189,35 @@ export function useOverviewData() {
         [devices, expByImei]
     );
 
-    const distributorOptions = useMemo(() => {
-        if (!isAdmin) return [];
-        const map = new Map();
-        devicesWithExp.forEach((d) => {
+    const { distributorOptions, distributorStats } = useMemo(() => {
+        if (!isAdmin || !devicesWithExp.length) {
+            return { distributorOptions: [], distributorStats: [] };
+        }
+        const optMap = new Map();
+        const statsMap = new Map();
+        const unassignedLabel = isEn ? 'Unassigned' : 'Chưa phân đại lý';
+        for (let i = 0; i < devicesWithExp.length; i++) {
+            const d = devicesWithExp[i];
             const dist = d.distributor_id;
-            if (dist?._id && !map.has(dist._id)) {
-                map.set(dist._id, { value: dist._id, label: dist.name || dist.username || dist._id });
+            if (dist?._id && !optMap.has(dist._id)) {
+                optMap.set(dist._id, { value: dist._id, label: dist.name || dist.username || dist._id });
             }
-        });
-        return [...map.values()].sort((a, b) => a.label.localeCompare(b.label, 'vi'));
-    }, [devicesWithExp, isAdmin]);
-
-    const distributorStats = useMemo(() => {
-        if (!isAdmin || !devicesWithExp.length) return [];
-        const map = new Map();
-        devicesWithExp.forEach((d) => {
-            const dist = d.distributor_id;
             const id = dist?._id || '__none__';
-            const label = dist?.name || dist?.username || (dist ? dist._id : (isEn ? 'Unassigned' : 'Chưa phân đại lý'));
-            if (!map.has(id)) map.set(id, { id, label, total: 0, online: 0 });
-            const entry = map.get(id);
+            let entry = statsMap.get(id);
+            if (!entry) {
+                const label = dist?.name || dist?.username || (dist ? dist._id : unassignedLabel);
+                entry = { id, label, total: 0, online: 0 };
+                statsMap.set(id, entry);
+            }
             entry.total++;
             if (onlineMap.get(d.imei)) entry.online++;
-        });
-        return [...map.values()].map((e) => ({ ...e, offline: e.total - e.online })).sort((a, b) => b.total - a.total);
+        }
+        return {
+            distributorOptions: [...optMap.values()].sort((a, b) => a.label.localeCompare(b.label, 'vi')),
+            distributorStats: [...statsMap.values()]
+                .map((e) => ({ ...e, offline: e.total - e.online }))
+                .sort((a, b) => b.total - a.total),
+        };
     }, [devicesWithExp, onlineMap, isAdmin, isEn]);
 
     const filteredByMap = useMemo(() => {

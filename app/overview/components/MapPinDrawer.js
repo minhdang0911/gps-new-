@@ -145,6 +145,52 @@ export function drawDistrictClusters(L, layer, districtGroups, onSelectDistrict)
     return bounds;
 }
 
+const CANVAS_PIN_THRESHOLD = 400;
+
+function applySpiralOffset(lat, lon, idx) {
+    if (idx <= 0) return [lat, lon];
+    const ring = Math.ceil(idx / 6);
+    const angle = (idx % 6) * (Math.PI / 3) + ring * 0.5;
+    const radius = 0.000035 * ring;
+    return [
+        lat + radius * Math.cos(angle),
+        lon + (radius * Math.sin(angle)) / Math.cos((lat * Math.PI) / 180),
+    ];
+}
+
+function buildPinTooltip(device, online) {
+    const dot = online ? '#22c55e' : '#ef4444';
+    return `<b>${device.license_plate || device.imei}</b><br><svg width="8" height="8" viewBox="0 0 8 8" style="vertical-align:middle;margin-right:3px"><circle cx="4" cy="4" r="4" fill="${dot}"/></svg>${online ? 'Online' : 'Offline'}`;
+}
+
+function createPinMarker(L, lat, lon, color, canvasRenderer) {
+    if (canvasRenderer && typeof L.circleMarker === 'function') {
+        return {
+            marker: L.circleMarker([lat, lon], {
+                renderer: canvasRenderer,
+                radius: 6,
+                fillColor: color,
+                color: '#ffffff',
+                weight: 1.5,
+                fillOpacity: 0.92,
+            }),
+            tooltipOffset: [0, -6],
+        };
+    }
+    const svgHtml = `<svg width="26" height="34" viewBox="0 0 36 47" xmlns="http://www.w3.org/2000/svg">
+        <path d="M18 0C8.06 0 0 8.06 0 18c0 12.5 18 29 18 29S36 30.5 36 18C36 8.06 27.94 0 18 0z" fill="${color}" stroke="white" stroke-width="2"/>
+        <circle cx="18" cy="18" r="8" fill="white"/>
+        <circle cx="18" cy="18" r="4.5" fill="${color}"/>
+    </svg>`;
+    const icon = L.divIcon({
+        className: '',
+        iconSize: [26, 34],
+        iconAnchor: [13, 34],
+        html: svgHtml,
+    });
+    return { marker: L.marker([lat, lon], { icon }), tooltipOffset: [0, -35] };
+}
+
 /**
  * Vẽ chi tiết từng thiết bị kèm spiral jitter chống đè (Level 2 & Force All)
  */
@@ -163,39 +209,17 @@ export function drawIndividualDevicePins(L, layer, devicesList, cruiseByImei, on
         coordGroups[key].push({ device: d, cruise });
     });
 
+    const useCanvas = devicesList.length > CANVAS_PIN_THRESHOLD && typeof L.canvas === 'function' && typeof L.circleMarker === 'function';
+    const canvasRenderer = useCanvas ? L.canvas({ padding: 0.5 }) : null;
+
     Object.values(coordGroups).forEach((group) => {
         group.forEach(({ device: d, cruise }, idx) => {
             const online = isOnlineCruise(cruise);
             const color = online ? '#22c55e' : '#ef4444';
+            const [lat, lon] = applySpiralOffset(cruise.lat, cruise.lon, idx);
+            const { marker, tooltipOffset } = createPinMarker(L, lat, lon, color, canvasRenderer);
 
-            let lat = cruise.lat;
-            let lon = cruise.lon;
-            if (idx > 0) {
-                const ring = Math.ceil(idx / 6);
-                const angle = (idx % 6) * (Math.PI / 3) + ring * 0.5;
-                const radius = 0.000035 * ring;
-                lat = cruise.lat + radius * Math.cos(angle);
-                lon = cruise.lon + (radius * Math.sin(angle)) / Math.cos((cruise.lat * Math.PI) / 180);
-            }
-
-            const svgHtml = `<svg width="26" height="34" viewBox="0 0 36 47" xmlns="http://www.w3.org/2000/svg">
-                <path d="M18 0C8.06 0 0 8.06 0 18c0 12.5 18 29 18 29S36 30.5 36 18C36 8.06 27.94 0 18 0z" fill="${color}" stroke="white" stroke-width="2"/>
-                <circle cx="18" cy="18" r="8" fill="white"/>
-                <circle cx="18" cy="18" r="4.5" fill="${color}"/>
-            </svg>`;
-
-            const icon = L.divIcon({
-                className: '',
-                iconSize: [26, 34],
-                iconAnchor: [13, 34],
-                html: svgHtml,
-            });
-
-            const marker = L.marker([lat, lon], { icon });
-            marker.bindTooltip(
-                `<b>${d.license_plate || d.imei}</b><br><svg width="8" height="8" viewBox="0 0 8 8" style="vertical-align:middle;margin-right:3px"><circle cx="4" cy="4" r="4" fill="${online ? '#22c55e' : '#ef4444'}"/></svg>${online ? 'Online' : 'Offline'}`,
-                { direction: 'top', offset: [0, -35] },
-            );
+            marker.bindTooltip(buildPinTooltip(d, online), { direction: 'top', offset: tooltipOffset });
             marker.on('click', () => onSelectDevice(d, cruise));
             layer.addLayer(marker);
             bounds.push([lat, lon]);

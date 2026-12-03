@@ -12,6 +12,19 @@ const PROVINCE_API = 'https://esgoo.net/api-tinhthanh/1/0.htm';
 const PROVINCES_CACHE_KEY = 'iky_provinces_cache';
 
 let _cachedPreparedGeo = null;
+const _globalCoordCache = new Map();
+const MAX_COORD_CACHE = 20000;
+
+function setCoordCache(key, value) {
+    if (_globalCoordCache.size >= MAX_COORD_CACHE) {
+        let count = 0;
+        for (const k of _globalCoordCache.keys()) {
+            _globalCoordCache.delete(k);
+            if (++count >= 4000) break;
+        }
+    }
+    _globalCoordCache.set(key, value);
+}
 
 const cleanName = (s) => (s || '')
     .toLowerCase()
@@ -100,6 +113,7 @@ export function useProvinceDevices(devices = [], cruiseByImei = {}) {
                         provMap.set(cleanName(p.full_name), p);
                     });
                     _cachedPreparedGeo = prepareGeoFeatures(features, provMap);
+                    _globalCoordCache.clear();
                     setGeoLoaded(true);
                 }
             })
@@ -113,7 +127,6 @@ export function useProvinceDevices(devices = [], cruiseByImei = {}) {
         if (!provinces.length || !devices.length) return {};
         const groups = {};
         const prepared = _cachedPreparedGeo;
-        const coordCache = new Map();
 
         for (let i = 0; i < devices.length; i++) {
             const d = devices[i];
@@ -125,7 +138,7 @@ export function useProvinceDevices(devices = [], cruiseByImei = {}) {
             if (isNaN(lat) || isNaN(lon)) continue;
 
             const cacheKey = `${Math.round(lat * 1000)}_${Math.round(lon * 1000)}`;
-            let best = coordCache.get(cacheKey);
+            let best = _globalCoordCache.get(cacheKey);
 
             if (!best) {
                 // Bước 1: Kiểm tra Bounding Box + Point-in-Polygon chuẩn xác
@@ -156,7 +169,7 @@ export function useProvinceDevices(devices = [], cruiseByImei = {}) {
                     }
                 }
 
-                if (best) coordCache.set(cacheKey, best);
+                if (best) setCoordCache(cacheKey, best);
             }
 
             if (best) {

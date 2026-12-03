@@ -19,7 +19,6 @@ import { useCruiseLeafletMap } from './hooks/useCruiseLeafletMap';
 import CruiseSidebar from './components/CruiseSidebar';
 import CruiseInfoPanel from './components/CruiseInfoPanel';
 import CruiseStatsModal from './components/CruiseStatsModal';
-import CruiseBottomNav from './components/CruiseBottomNav';
 
 const locales = { vi, en };
 
@@ -29,7 +28,6 @@ export default function CruisePage() {
 
     const [activeTab, setActiveTab] = useState('route');
     const [statsOpen, setStatsOpen] = useState(false);
-    const [navOpen, setNavOpen] = useState(true);
 
     const mapRef = useRef(null);
     const movingMarkerRef = useRef(null);
@@ -161,20 +159,6 @@ export default function CruisePage() {
                     currentAddr={addressHook.currentAddr}
                     currentAddrKeyRef={addressHook.currentAddrKeyRef}
                     isEn={isEn}
-                />
-
-                <CruiseBottomNav
-                    navOpen={navOpen}
-                    setNavOpen={setNavOpen}
-                    activeTab={activeTab}
-                    setActiveTab={setActiveTab}
-                    setStatsOpen={setStatsOpen}
-                    isEn={isEn}
-                    routeTimeline={timelineHook.routeTimeline}
-                    segments={timelineHook.segments}
-                    rawRouteData={routeLoaderHook.rawRouteData}
-                    goToRawIndex={playbackHook.handlePointClickRaw}
-                    ensureAddress={addressHook.ensureAddress}
                 />
 
                 <CruiseStatsModal

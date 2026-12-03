@@ -6,7 +6,7 @@
 'use client';
 
 import React, { useState, useRef, useMemo, useCallback } from 'react';
-import Fuse from 'fuse.js';
+import { buildVehicleSearchIndex, fastSearchVehicles } from '../util/fastVehicleSearch';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import {
     IconSearchOptic,
@@ -28,22 +28,12 @@ export default function OverviewSearchBox({ devices = [], cruiseByImei = {}, onS
     const [focused, setFocused] = useState(false);
     const wrapRef = useRef(null);
 
-    const fuse = useMemo(() => new Fuse(devices, {
-        keys: [
-            { name: 'license_plate', weight: 2 },
-            { name: 'imei', weight: 1 },
-            { name: 'driver', weight: 1 },
-        ],
-        threshold: 0.35,
-        includeScore: true,
-        minMatchCharLength: 1,
-    }), [devices]);
+    const searchIndex = useMemo(() => buildVehicleSearchIndex(devices), [devices]);
 
     const results = useMemo(() => {
-        const q = query.trim();
-        if (!q) return [];
-        return fuse.search(q).slice(0, 8).map((r) => r.item);
-    }, [fuse, query]);
+        if (!query.trim()) return [];
+        return fastSearchVehicles(searchIndex, query, 8);
+    }, [searchIndex, query]);
 
     useClickOutside(wrapRef, useCallback(() => setOpen(false), []), open);
 
