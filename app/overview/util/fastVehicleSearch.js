@@ -68,17 +68,11 @@ export function fastSearchVehicles(index, query, limit = 8) {
     const prefix = [];
     const plateSub = [];
     const otherSub = [];
-    const tokenHits = [];
 
     for (let i = 0; i < index.length; i++) {
         const e = index[i];
         const blobHit = e.blob.includes(q) || (hasCompactDiff && e.blob.includes(qCompact));
-        if (!blobHit) {
-            if (isMultiToken && tokenHits.length < limit && matchesAllTokens(e.blob, tokens)) {
-                tokenHits.push(e.item);
-            }
-            continue;
-        }
+        if (!blobHit) continue;
 
         if (e.plate === q || (hasCompactDiff && e.plateCompact === qCompact) || e.imei === q) {
             exact.push(e.item);
@@ -103,9 +97,23 @@ export function fastSearchVehicles(index, query, limit = 8) {
         }
     }
 
-    const out = exact.concat(prefix, plateSub, otherSub, tokenHits);
-    if (out.length > 0 || qCompact.length < 3 || index.length > 5000) {
+    const out = exact.concat(prefix, plateSub, otherSub);
+    if (out.length > 0) {
         return out.slice(0, limit);
+    }
+
+    if (isMultiToken) {
+        const tokenHits = [];
+        for (let i = 0; i < index.length && tokenHits.length < limit; i++) {
+            if (matchesAllTokens(index[i].blob, tokens)) {
+                tokenHits.push(index[i].item);
+            }
+        }
+        if (tokenHits.length > 0) return tokenHits;
+    }
+
+    if (qCompact.length < 3 || index.length > 5000) {
+        return out;
     }
 
     for (let i = 0; i < index.length && out.length < limit; i++) {

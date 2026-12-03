@@ -8,17 +8,16 @@ import AppFooter from './Footer/AppFooter';
 import RouteProgressBar from './RouteProgressBar';
 import { useAuthLogout } from '../hooks/useAuthLogout';
 import { useGlobalKeyboard } from '../hooks/useGlobalKeyboard';
+import { useRemoteDevicesSync } from '../hooks/useRemoteDevicesSync';
 
 export default function LayoutWrapper({ children }) {
     const pathname = usePathname();
- 
-    useAuthLogout();
-
-   
-    useGlobalKeyboard();
-
     const isLoginPage = pathname === '/login' || pathname === '/login/en' || pathname?.startsWith('/login');
- 
+
+    useAuthLogout();
+    useGlobalKeyboard();
+    useRemoteDevicesSync({ enabled: !isLoginPage });
+
     if (isLoginPage) {
         return <>{children}</>;
     }

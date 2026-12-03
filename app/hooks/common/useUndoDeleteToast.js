@@ -15,6 +15,7 @@ export function useUndoDeleteToast() {
                     clearTimeout(pd.timer);
                     clearInterval(pd.interval);
                     message.destroy(pd.messageKey);
+                    pd.flush?.();
                 } catch (_) {}
             });
             pendingRef.current.clear();
@@ -107,10 +108,7 @@ export function useUndoDeleteToast() {
             if (remain <= 0) clearInterval(interval);
         }, tickMs);
 
-        const timer = setTimeout(async () => {
-            const pd = pendingRef.current.get(id);
-            if (!pd) return;
-
+        const runDelete = async () => {
             try {
                 await apiDelete?.();
                 cleanup();
@@ -120,6 +118,11 @@ export function useUndoDeleteToast() {
                 rollback?.();
                 onError?.(err);
             }
+        };
+
+        const timer = setTimeout(() => {
+            if (!pendingRef.current.get(id)) return;
+            runDelete();
         }, ms);
 
         pendingRef.current.set(id, {
@@ -129,6 +132,7 @@ export function useUndoDeleteToast() {
             interval,
             messageKey,
             undoSuccessText: 'Hoàn tác thành công',
+            flush: runDelete,
         });
     };
 

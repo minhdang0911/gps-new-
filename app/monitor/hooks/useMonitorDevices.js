@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useRef, useCallback, useDeferredValue } f
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getDevices } from '../../lib/api/devices';
 import { getSharedPaygpsExpMap, getCachedPaygpsExpMap } from '../../lib/api/paygps';
-import { getCachedDevices, setCachedDevices } from '../../util/deviceCache';
+import { getCachedDevices, setCachedDevices, subscribeDevicesSync } from '../../util/deviceCache';
 import { MAX_DEVICE_LIMIT } from '../../lib/constants';
 import { matchVehicleSearch } from '../../lib/search/canonicalVehicleSearch';
 
@@ -48,6 +48,23 @@ export function useMonitorDevices({ token, onDeviceSelectReset, onOpenPopup }) {
     const deviceList = devicesQuery.data?.devices || [];
     const loadingDevices = devicesQuery.isLoading && deviceList.length === 0;
 
+    useEffect(() => {
+        if (!token) return;
+        return subscribeDevicesSync((detail) => {
+            if (detail?.type !== 'remote-sync') {
+                const fresh = getCachedDevices();
+                if (fresh.length) {
+                    queryClient.setQueryData(['monitor', 'devices', token], (old) => ({
+                        ...(old || {}),
+                        devices: fresh,
+                    }));
+                }
+            }
+            queryClient.invalidateQueries({ queryKey: ['monitor', 'devices', token] });
+            queryClient.invalidateQueries({ queryKey: ['monitor', 'deviceInfo', token] });
+        });
+    }, [token, queryClient]);
+
     const expQuery = useQuery({
         queryKey: ['shared', 'paygps-exp', token],
         enabled: !!token,
@@ -65,7 +82,10 @@ export function useMonitorDevices({ token, onDeviceSelectReset, onOpenPopup }) {
     const expByImei = expQuery.data || {};
 
     useEffect(() => {
-        if (!deviceList.length) return;
+        if (!deviceList.length) {
+            if (selectedDeviceRef.current) setSelectedDevice(null);
+            return;
+        }
 
         let preselectImei = null;
         let preselectId = null;
@@ -105,7 +125,14 @@ export function useMonitorDevices({ token, onDeviceSelectReset, onOpenPopup }) {
         if (target) {
             const current = selectedDeviceRef.current;
             const isInitial = !current;
-            const isChanged = !current || current._id !== target._id || current.imei !== target.imei;
+            const isChanged =
+                !current ||
+                current._id !== target._id ||
+                current.imei !== target.imei ||
+                current.license_plate !== target.license_plate ||
+                current.driver !== target.driver ||
+                current.phone_number !== target.phone_number ||
+                current.status !== target.status;
             if (isChanged) {
                 setSelectedDevice(target);
                 if (isInitial) onOpenPopup?.();

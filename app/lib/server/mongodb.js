@@ -57,3 +57,13 @@ export async function getAddressCollection() {
     return collection;
 }
 
+const DEFAULT_SYNC_COLLECTION = 'gps_sync_state';
+
+export async function getDevicesSyncCollection() {
+    const client = await getMongoClient();
+    if (!client) return null;
+
+    const dbName = (process.env.MONGODB_DB_NAME || DEFAULT_DB_NAME).trim();
+    return client.db(dbName).collection(DEFAULT_SYNC_COLLECTION);
+}
+

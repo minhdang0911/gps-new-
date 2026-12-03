@@ -3,15 +3,24 @@
 
 const CACHE_KEY = 'iky_devices_cache_v1';
 const CACHE_TS_KEY = 'iky_devices_ts_v1';
+const SYNC_CHANNEL = 'iky_devices_sync';
+const SYNC_EVENT = 'iky:devices-changed';
 
 let _memoryCache = null;
+let _memoryCacheTs = null;
 
-/**
- * Lấy danh sách thiết bị từ cache đồng bộ (in-memory hoặc localStorage)
- * Trả về mảng thiết bị ngay lập tức (< 1ms), không bị block bởi Promise.
- */
+function readStorageTs() {
+    if (typeof window === 'undefined') return null;
+    try {
+        return localStorage.getItem(CACHE_TS_KEY);
+    } catch {
+        return null;
+    }
+}
+
 export function getCachedDevices() {
-    if (_memoryCache && Array.isArray(_memoryCache) && _memoryCache.length > 0) {
+    const storageTs = readStorageTs();
+    if (_memoryCache && Array.isArray(_memoryCache) && _memoryCache.length > 0 && (!storageTs || storageTs === _memoryCacheTs)) {
         return _memoryCache;
     }
     if (typeof window === 'undefined') return [];
@@ -21,6 +30,7 @@ export function getCachedDevices() {
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed) && parsed.length > 0) {
                 _memoryCache = parsed;
+                _memoryCacheTs = storageTs;
                 return parsed;
             }
         }
@@ -30,25 +40,20 @@ export function getCachedDevices() {
     return [];
 }
 
-/**
- * Lưu danh sách thiết bị vào cache (in-memory và localStorage)
- */
 export function setCachedDevices(devices) {
     if (!Array.isArray(devices) || !devices.length) return;
     _memoryCache = devices;
     if (typeof window === 'undefined') return;
     try {
+        const ts = String(Date.now());
+        _memoryCacheTs = ts;
         localStorage.setItem(CACHE_KEY, JSON.stringify(devices));
-        localStorage.setItem(CACHE_TS_KEY, String(Date.now()));
+        localStorage.setItem(CACHE_TS_KEY, ts);
     } catch {
         // ignore quota error
     }
 }
 
-/**
- * Thêm mới hoặc cập nhật 1 thiết bị vào cache ngay lập tức
- * (được gọi sau khi tạo mới / cập nhật thiết bị ở Manage Devices)
- */
 export function addOrUpdateDeviceInCache(device) {
     if (!device || !device._id) return;
     const current = getCachedDevices();
@@ -63,22 +68,20 @@ export function addOrUpdateDeviceInCache(device) {
     setCachedDevices(next);
 }
 
-/**
- * Xóa 1 thiết bị khỏi cache ngay lập tức
- * (được gọi sau khi xóa thiết bị ở Manage Devices)
- */
 export function removeDeviceFromCache(deviceId) {
     if (!deviceId) return;
     const current = getCachedDevices();
     const next = current.filter((d) => d._id !== deviceId);
+    if (next.length === 0) {
+        clearDeviceCache();
+        return;
+    }
     setCachedDevices(next);
 }
 
-/**
- * Xóa cache thiết bị (khi đăng xuất)
- */
 export function clearDeviceCache() {
     _memoryCache = null;
+    _memoryCacheTs = null;
     if (typeof window === 'undefined') return;
     try {
         localStorage.removeItem(CACHE_KEY);
@@ -86,4 +89,40 @@ export function clearDeviceCache() {
     } catch {
         // ignore
     }
+}
+
+export function broadcastDevicesSync(detail) {
+    if (typeof window === 'undefined') return;
+    const payload = detail || { type: 'refresh', ts: Date.now() };
+    try {
+        window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail: payload }));
+    } catch {}
+    try {
+        if (typeof BroadcastChannel !== 'undefined') {
+            const ch = new BroadcastChannel(SYNC_CHANNEL);
+            ch.postMessage(payload);
+            ch.close();
+        }
+    } catch {}
+}
+
+export function subscribeDevicesSync(handler) {
+    if (typeof window === 'undefined' || typeof handler !== 'function') return () => {};
+    const onLocal = (e) => handler(e?.detail || {});
+    window.addEventListener(SYNC_EVENT, onLocal);
+
+    let ch = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+        try {
+            ch = new BroadcastChannel(SYNC_CHANNEL);
+            ch.onmessage = (e) => handler(e?.data || {});
+        } catch {
+            ch = null;
+        }
+    }
+
+    return () => {
+        window.removeEventListener(SYNC_EVENT, onLocal);
+        try { ch?.close(); } catch {}
+    };
 }

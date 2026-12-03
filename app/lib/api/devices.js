@@ -1,7 +1,13 @@
 // lib/api/devices.js
 import api from './axios';
 import qs from 'qs';
-import { setCachedDevices, addOrUpdateDeviceInCache, removeDeviceFromCache } from '../../util/deviceCache';
+import {
+    setCachedDevices,
+    addOrUpdateDeviceInCache,
+    removeDeviceFromCache,
+    broadcastDevicesSync,
+} from '../../util/deviceCache';
+import { notifyRemoteDevicesChanged } from '../../util/remoteDevicesSync';
 
 // ===========================
 // GET DEVICE LIST
@@ -57,7 +63,9 @@ export const createDevice = async (payload) => {
 
     if (res.data?.device) {
         addOrUpdateDeviceInCache(res.data.device);
+        broadcastDevicesSync({ type: 'create', device: res.data.device });
     }
+    notifyRemoteDevicesChanged('create');
 
     return res.data;
 };
@@ -74,9 +82,19 @@ export const updateDevice = async (id, payload) => {
         },
     });
 
-    if (res.data?.device) {
-        addOrUpdateDeviceInCache(res.data.device);
+    const updated = res.data?.device || (id ? {
+        _id: id,
+        ...(payload.imei !== undefined && { imei: payload.imei }),
+        ...(payload.phone_number !== undefined && { phone_number: payload.phone_number }),
+        ...(payload.license_plate !== undefined && { license_plate: payload.license_plate }),
+        ...(payload.driver !== undefined && { driver: payload.driver }),
+    } : null);
+
+    if (updated) {
+        addOrUpdateDeviceInCache(updated);
+        broadcastDevicesSync({ type: 'update', device: updated });
     }
+    notifyRemoteDevicesChanged('update');
 
     return res.data;
 };
@@ -87,6 +105,8 @@ export const updateDevice = async (id, payload) => {
 export const deleteDevice = async (id) => {
     const res = await api.delete(`device/${id}`);
     removeDeviceFromCache(id);
+    broadcastDevicesSync({ type: 'delete', id });
+    notifyRemoteDevicesChanged('delete');
     return res.data;
 };
 

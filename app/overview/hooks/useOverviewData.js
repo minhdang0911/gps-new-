@@ -12,7 +12,7 @@ import {
     getSharedPaygpsExpMap,
     getCachedPaygpsExpMap,
 } from '../../lib/api/paygps';
-import { getCachedDevices, setCachedDevices } from '../../util/deviceCache';
+import { getCachedDevices, setCachedDevices, subscribeDevicesSync } from '../../util/deviceCache';
 import api from '../../lib/api/axios';
 import { useAuthStore } from '../../stores/authStore';
 import { findNearest } from '../../util/geo';
@@ -158,8 +158,12 @@ export function useOverviewData() {
             }).catch(() => {});
         }
 
+        const unsubSync = subscribeDevicesSync(() => fetchAll(true, false));
         const id = setInterval(() => fetchAll(true, true), OVERVIEW_AUTO_REFRESH_MS);
-        return () => clearInterval(id);
+        return () => {
+            clearInterval(id);
+            unsubSync();
+        };
     }, []);
 
     // Bảng băm Online Map: tra cứu O(1)

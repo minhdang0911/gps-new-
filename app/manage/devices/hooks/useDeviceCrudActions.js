@@ -1,6 +1,7 @@
 // app/manage/devices/hooks/useDeviceCrudActions.js
 import { useState } from 'react';
 import { Form, message } from 'antd';
+import { useQueryClient } from '@tanstack/react-query';
 import { createDevice, updateDevice, deleteDevice } from '../../../lib/api/devices';
 import { buildPendingFormValues, validatePhone, extractErrorMsg } from '../../../util/manageDevices/deviceFormHandlers';
 import { useUndoDeleteToast } from '../../../hooks/common/useUndoDeleteToast';
@@ -22,6 +23,27 @@ export function useDeviceCrudActions({
     const [modalMode, setModalMode] = useState(null);
     const [pendingFormValues, setPendingFormValues] = useState(null);
     const [form] = Form.useForm();
+    const queryClient = useQueryClient();
+
+    const syncMonitorCache = (type, payload) => {
+        queryClient.setQueriesData({ queryKey: ['monitor', 'devices'] }, (old) => {
+            if (!old || !Array.isArray(old.devices)) return old;
+            if (type === 'delete') {
+                return { ...old, devices: old.devices.filter((d) => d._id !== payload) };
+            }
+            if (!payload?._id) return old;
+            const idx = old.devices.findIndex((d) => d._id === payload._id);
+            const nextDevices = [...old.devices];
+            if (idx >= 0) {
+                nextDevices[idx] = { ...nextDevices[idx], ...payload };
+            } else if (type === 'create') {
+                nextDevices.unshift(payload);
+            }
+            return { ...old, devices: nextDevices };
+        });
+        queryClient.invalidateQueries({ queryKey: ['monitor', 'devices'] });
+        queryClient.invalidateQueries({ queryKey: ['monitor', 'deviceInfo'] });
+    };
 
     const openAdd = () => {
         if (!canAddDevice) return message.warning(t.noPermissionAdd);
@@ -56,10 +78,12 @@ export function useDeviceCrudActions({
                 distributor_id: values.distributor_id,
             };
             if (modalMode === 'edit') {
-                await updateDevice(selectedDevice._id, payload);
+                const res = await updateDevice(selectedDevice._id, payload);
+                syncMonitorCache('update', res?.device || { _id: selectedDevice._id, ...payload });
                 message.success(t.updateSuccess);
             } else if (modalMode === 'add') {
-                await createDevice(payload);
+                const res = await createDevice(payload);
+                syncMonitorCache('create', res?.device);
                 message.success(t.createSuccess);
             }
             setModalMode(null);
@@ -103,7 +127,11 @@ export function useDeviceCrudActions({
             },
             rollback: () => mutateDevices(),
             apiDelete: () => deleteDevice(item._id),
-            onSuccess: () => { message.success(t.deleteSuccess); mutateDevices(); },
+            onSuccess: () => {
+                syncMonitorCache('delete', item._id);
+                message.success(t.deleteSuccess);
+                mutateDevices();
+            },
             onError: (err) => message.error(extractErrorMsg(err, isEn)),
         });
     };
