@@ -19,6 +19,7 @@ import VietnamMapDrillDown from './VietnamMapDrillDown';
 import {
     FleetTotalIcon,
     FleetExpiringIcon,
+    IconExcelCustom,
     IconRefreshCustom,
 } from './OverviewIcons';
 import './map.css';
@@ -150,6 +151,21 @@ export default function OverviewPage() {
                             </span>
                         )}
                     </button>
+                    <button
+                        type="button"
+                        className="ov-refresh-btn"
+                        onClick={() => handleExport('expired')}
+                        disabled={loading || devices.length === 0 || expSummary.expiredCount === 0}
+                        style={{ color: '#dc2626', borderColor: '#fecaca', background: '#fff5f5' }}
+                    >
+                        <IconExcelCustom />
+                        <span>{t('Xuất TB hết hạn', 'Export Expired')}</span>
+                        {!loading && expSummary.expiredCount > 0 && (
+                            <span style={{ background: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca', borderRadius: 10, padding: '0 6px', fontSize: 11, fontWeight: 700 }}>
+                                {expSummary.expiredCount}
+                            </span>
+                        )}
+                    </button>
                     <ExcelDropdown
                         onExport={handleExport}
                         disabled={loading || devices.length === 0}
@@ -210,12 +226,13 @@ export default function OverviewPage() {
                     isEn={isEn}
                 />
 
-                <div className="ov-map-body" style={{ height: viewMode === 'table' ? 620 : mapHeight }}>
+                <div className="ov-map-body" style={{ height: fullscreen ? '100%' : (viewMode === 'table' ? 620 : mapHeight) }}>
                     {viewMode === 'map' ? (
                         <VietnamMapDrillDown
                             devices={filteredDevices}
                             cruiseByImei={cruiseByImei}
-                            height={mapHeight}
+                            height={fullscreen ? '100%' : mapHeight}
+                            fullscreen={fullscreen}
                             forceAllDevices={(mapFilter === 'online' || mapFilter === 'offline' || mapFilter === 'exp') && filteredDevices.length <= 500}
                             highlightDevice={highlightDevice}
                             onDrillChange={setDrillDevices}

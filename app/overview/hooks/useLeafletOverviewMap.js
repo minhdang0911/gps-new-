@@ -11,7 +11,17 @@ import { getCachedVnGeoSync, loadVnGeoJson } from '../util/vnGeoCache';
 
 const VIETNAM_BOUNDS = [[8.18, 102.14], [23.39, 109.46]];
 
-export function useLeafletOverviewMap(mapContainerRef) {
+const fitVietnamViewport = (map, bounds, width, animate = false) => {
+    if (!map || map._removed) return;
+    const isWide = width >= 900;
+    map.fitBounds(bounds, {
+        paddingTopLeft: isWide ? [256, 16] : [16, 16],
+        paddingBottomRight: isWide ? [60, 16] : [16, 16],
+        animate,
+    });
+};
+
+export function useLeafletOverviewMap(mapContainerRef, { fullscreen = false, isProvinceRoot = true } = {}) {
     const [L, setL] = useState(null);
     const leafletLibRef = useRef(null);
     const leafletMapRef = useRef(null);
@@ -21,13 +31,33 @@ export function useLeafletOverviewMap(mapContainerRef) {
     const maskLayerRef = useRef(null);
     const tileLayerRef = useRef(null);
     const [containerWidth, setContainerWidth] = useState(800);
+    const containerWidthRef = useRef(800);
+    const isProvinceRootRef = useRef(isProvinceRoot);
+    isProvinceRootRef.current = isProvinceRoot;
 
     useEffect(() => {
         const container = mapContainerRef.current?.parentElement;
         if (!container) return;
+        let prevW = container.offsetWidth;
+        let prevH = container.offsetHeight;
+        containerWidthRef.current = prevW || 800;
         const ro = new ResizeObserver((entries) => {
             for (const entry of entries) {
-                setContainerWidth(entry.contentRect.width);
+                const { width, height } = entry.contentRect;
+                containerWidthRef.current = width || 800;
+                setContainerWidth(width);
+                if (Math.abs(width - prevW) > 2 || Math.abs(height - prevH) > 2) {
+                    prevW = width;
+                    prevH = height;
+                    const map = leafletMapRef.current;
+                    if (map && !map._removed) {
+                        map.invalidateSize({ animate: false });
+                        if (isProvinceRootRef.current) {
+                            const bounds = geoLayerRef.current ? geoLayerRef.current.getBounds() : VIETNAM_BOUNDS;
+                            try { fitVietnamViewport(map, bounds, containerWidthRef.current, false); } catch (_) {}
+                        }
+                    }
+                }
             }
         });
         ro.observe(container);
@@ -57,7 +87,8 @@ export function useLeafletOverviewMap(mapContainerRef) {
                 attributionControl: false,
                 boxZoom: false,
                 wheelPxPerZoomLevel: 80,
-                zoomSnap: 0.5,
+                zoomSnap: 0.25,
+                zoomDelta: 0.5,
             });
 
             let isRecentering = false;
@@ -140,7 +171,7 @@ export function useLeafletOverviewMap(mapContainerRef) {
                         },
                     }).addTo(map);
 
-                    map.fitBounds(geoLayerRef.current.getBounds(), { padding: [8, 8], animate: false });
+                    fitVietnamViewport(map, geoLayerRef.current.getBounds(), containerWidthRef.current, false);
 
                     const toggleLabels = () => {
                         const z = map?.getZoom() ?? 5.5;
@@ -245,14 +276,28 @@ export function useLeafletOverviewMap(mapContainerRef) {
         }
     }, []);
 
-    const fitToVietnam = useCallback(() => {
-        if (leafletMapRef.current) {
+    const fitToVietnam = useCallback((animate = true) => {
+        if (leafletMapRef.current && !leafletMapRef.current._removed) {
             const bounds = geoLayerRef.current ? geoLayerRef.current.getBounds() : VIETNAM_BOUNDS;
             try {
-                leafletMapRef.current.fitBounds(bounds, { padding: [10, 10], animate: true });
+                fitVietnamViewport(leafletMapRef.current, bounds, containerWidthRef.current, animate);
             } catch (_) {}
         }
     }, []);
+
+    useEffect(() => {
+        const resyncViewport = () => {
+            const map = leafletMapRef.current;
+            if (!map || map._removed) return;
+            const parent = mapContainerRef.current?.parentElement;
+            if (parent) containerWidthRef.current = parent.offsetWidth || containerWidthRef.current;
+            map.invalidateSize({ animate: false });
+            if (isProvinceRootRef.current) fitToVietnam(false);
+        };
+        const t1 = setTimeout(resyncViewport, 60);
+        const t2 = setTimeout(resyncViewport, 220);
+        return () => { clearTimeout(t1); clearTimeout(t2); };
+    }, [fullscreen, mapContainerRef, fitToVietnam]);
 
     return {
         L,

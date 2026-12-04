@@ -21,11 +21,13 @@ export default function ExcelDropdown({ onExport, disabled, regionActive, region
             { mode: 'all',     label: t(`Xuất khu vực (${regionCount} thiết bị)`, `Export region (${regionCount} devices)`), color: '#0f766e' },
             { mode: 'online',  label: t('Xuất Online trong khu vực', 'Export Online in region'),               color: '#16a34a' },
             { mode: 'offline', label: t('Xuất Offline trong khu vực', 'Export Offline in region'),              color: '#dc2626' },
+            { mode: 'expired', label: t('Xuất đã hết hạn trong khu vực', 'Export expired in region'),            color: '#b91c1c' },
         ]
         : [
             { mode: 'all',     label: t('Xuất toàn bộ', 'Export all'),         color: '#1677ff' },
             { mode: 'online',  label: t('Xuất thiết bị Online', 'Export Online devices'),  color: '#16a34a' },
             { mode: 'offline', label: t('Xuất thiết bị Offline', 'Export Offline devices'), color: '#dc2626' },
+            { mode: 'expired', label: t('Xuất thiết bị đã hết hạn', 'Export expired devices'), color: '#b91c1c' },
         ];
 
     return (

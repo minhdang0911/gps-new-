@@ -24,21 +24,21 @@ export default function VietnamMapDrillDown({
     devices = [],
     cruiseByImei = {},
     height = 580,
+    fullscreen = false,
     forceAllDevices = false,
     highlightDevice = null,
     onDrillChange = null,
 }) {
     const mapContainerRef = useRef(null);
+    const [level, setLevel] = useState('province');
     const {
         L, leafletMap, markersLayer, isMobile, showTileLayer, hideTileLayer, fitToVietnam, focusProvince,
-    } = useLeafletOverviewMap(mapContainerRef);
+    } = useLeafletOverviewMap(mapContainerRef, { fullscreen, isProvinceRoot: level === 'province' && !forceAllDevices });
 
     const { provinces, provinceGroups } = useProvinceDevices(devices, cruiseByImei);
     const { initSpatialIndex, groupProvinceVehicles } = useSpatialDistrict();
     const lastFittedProvinceIdRef = useRef(null);
     const wasForceAllRef = useRef(false);
-
-    const [level, setLevel] = useState('province');
     const [selectedProvince, setSelectedProvince] = useState(null);
     const [selectedDistrict, setSelectedDistrict] = useState(null);
     const [popupDevice, setPopupDevice] = useState(null);
@@ -200,7 +200,7 @@ export default function VietnamMapDrillDown({
     }, [level, provinceGroups, districtGroups]);
 
     return (
-        <div style={{ position: 'relative', width: '100%', height, overflow: 'hidden' }}>
+        <div style={{ position: 'relative', width: '100%', height: fullscreen ? '100%' : height, overflow: 'hidden' }}>
             <div ref={mapContainerRef} style={{ width: '100%', height: '100%' }} />
 
             <MapBreadcrumb

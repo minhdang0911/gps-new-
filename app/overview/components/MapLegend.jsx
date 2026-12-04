@@ -12,7 +12,7 @@ export default function MapLegend({ level, isMobile }) {
         <div
             style={{
                 position: 'absolute',
-                bottom: isMobile ? 8 : 70,
+                bottom: isMobile ? 8 : 12,
                 right: isMobile ? 8 : 'auto',
                 left: isMobile ? 'auto' : 12,
                 zIndex: 1000,

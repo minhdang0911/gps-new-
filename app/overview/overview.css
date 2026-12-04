@@ -21,7 +21,7 @@
 
 /* ── Fullscreen Map Card ─────────────────────────────────────── */
 .ov-map-card:fullscreen {
-    padding: 16px 20px;
+    padding: 12px 16px;
     background: #ffffff;
     width: 100vw;
     height: 100vh;
@@ -35,7 +35,20 @@
 }
 
 .ov-map-card:fullscreen .ov-map-card-header {
-    margin-bottom: 12px;
+    margin-bottom: 10px;
+    flex-shrink: 0;
+}
+
+.ov-map-card:fullscreen .ov-map-body {
+    flex: 1;
+    min-height: 0;
+    height: auto !important;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.ov-map-card:fullscreen .ov-map-body > div {
+    height: 100% !important;
 }
 
 /* ── Header ─────────────────────────────────────────────────── */

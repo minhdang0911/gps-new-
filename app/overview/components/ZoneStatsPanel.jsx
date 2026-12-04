@@ -38,7 +38,7 @@ export default function ZoneStatsPanel({
                 top: 12,
                 zIndex: 1001,
                 width: isMobile ? 180 : 236,
-                maxHeight: isMobile ? 'calc(100% - 60px)' : 'calc(100% - 80px)',
+                maxHeight: isMobile ? 'calc(100% - 60px)' : 'calc(100% - 116px)',
                 display: 'flex',
                 flexDirection: 'column',
                 fontFamily: 'system-ui,sans-serif',
@@ -131,12 +131,12 @@ export default function ZoneStatsPanel({
                     {levelLabel}
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                    <span style={{ fontSize: 10, color: '#334155', background: 'rgba(255,255,255,0.07)', borderRadius: 4, padding: '1px 6px', fontWeight: 600 }}>
+                    <span style={{ fontSize: 10, color: '#cbd5e1', background: 'rgba(255,255,255,0.1)', borderRadius: 4, padding: '1px 6px', fontWeight: 600 }}>
                         {zones.length} vùng
                     </span>
                     {!isMobile && (
                         <svg
-                            width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="2.5"
+                            width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2.5"
                             style={{ transition: 'transform .2s', transform: isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)' }}
                         >
                             <polyline points="6 9 12 15 18 9" />
@@ -171,8 +171,8 @@ export default function ZoneStatsPanel({
                             background: 'rgba(15,23,42,0.95)',
                         }}
                     >
-                        <span style={{ fontSize: 9, color: '#334155', fontWeight: 700, textTransform: 'uppercase' }}>Vùng</span>
-                        <span style={{ fontSize: 9, color: '#334155', fontWeight: 700, textAlign: 'right' }}>Tổng</span>
+                        <span style={{ fontSize: 9, color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>Vùng</span>
+                        <span style={{ fontSize: 9, color: '#94a3b8', fontWeight: 700, textAlign: 'right' }}>Tổng</span>
                         <span style={{ fontSize: 9, color: '#16a34a', fontWeight: 700, textAlign: 'right' }}>● Onl</span>
                         <span style={{ fontSize: 9, color: '#dc2626', fontWeight: 700, textAlign: 'right' }}>● Off</span>
                     </div>
