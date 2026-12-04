@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Row, Col, Menu } from 'antd';
 import { CustomerServiceOutlined, FileTextOutlined } from '@ant-design/icons';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 import styles from './SupportPage.module.css';
 
@@ -23,14 +23,38 @@ import MapSection from './components/MapSection';
 import InstallAcceptanceProcess from './components/InstallAcceptanceProcess';
 
 export default function SupportPage() {
-    const pathname = usePathname() || '/';
+    const pathname = usePathname() || '/support';
+    const router = useRouter();
+    const searchParams = useSearchParams();
     const isEn = useLangFromPath(pathname);
 
     const t = useMemo(() => getSupportLocale(isEn), [isEn]);
     const { kpiTexts, faqItems, supportChannels } = useMemo(() => buildSupportContent(isEn), [isEn]);
 
+    const tabParam = searchParams.get('tab');
+    const imeiParam = searchParams.get('imei');
+    const resolvedTab = tabParam === 'acceptance' || Boolean(imeiParam) ? 'acceptance' : 'support';
+
     const [mapLocation, setMapLocation] = useState('hcm');
-    const [activeKey, setActiveKey] = useState('support');
+    const [activeKey, setActiveKey] = useState(resolvedTab);
+
+    useEffect(() => {
+        setActiveKey(resolvedTab);
+    }, [resolvedTab]);
+
+    const handleSelectTab = (nextKey) => {
+        setActiveKey(nextKey);
+        const params = new URLSearchParams(searchParams.toString());
+        params.delete('lang');
+        if (nextKey === 'acceptance') {
+            params.set('tab', 'acceptance');
+        } else {
+            params.delete('tab');
+            params.delete('imei');
+        }
+        const qs = params.toString();
+        router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    };
 
     const menuItems = [
         {
@@ -57,7 +81,7 @@ export default function SupportPage() {
                         mode="inline"
                         selectedKeys={[activeKey]}
                         items={menuItems}
-                        onClick={(e) => setActiveKey(e.key)}
+                        onClick={(e) => handleSelectTab(e.key)}
                         className={styles.sidebarMenu}
                     />
                 </aside>

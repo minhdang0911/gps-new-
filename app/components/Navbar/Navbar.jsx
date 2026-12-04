@@ -178,10 +178,11 @@ const Navbar = () => {
 
     const handleSwitchLang = (lang) => {
         if (typeof window !== 'undefined') localStorage.setItem('iky_lang', lang);
-        if (lang === 'vi') router.push(normalizedPath || '/');
+        const qs = typeof window !== 'undefined' ? window.location.search : '';
+        if (lang === 'vi') router.push(`${normalizedPath || '/'}${qs}`);
         if (lang === 'en') {
             const newPath = normalizedPath === '/' ? '/en' : `${normalizedPath}/en`;
-            router.push(newPath);
+            router.push(`${newPath}${qs}`);
         }
     };
 

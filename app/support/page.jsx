@@ -1,5 +1,10 @@
+import { Suspense } from 'react';
 import SupportPage from './SupportPage';
 
 export default function Page() {
-    return <SupportPage />;
+    return (
+        <Suspense fallback={null}>
+            <SupportPage />
+        </Suspense>
+    );
 }
