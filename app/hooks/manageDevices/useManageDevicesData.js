@@ -7,6 +7,9 @@ import {
     useMasterVehicleCategories,
     useMasterUserOptions,
 } from '../useMasterData';
+import { getSharedPaygpsExpMap } from '../../lib/api/paygps';
+import { useAuthStore } from '../../stores/authStore';
+import { applyManageDevicesExpiration } from '../../util/manageDevices/manageDeviceExpFilter';
 
 export function useManageDevicesData({
     currentPage,
@@ -15,13 +18,21 @@ export function useManageDevicesData({
     getDevices,
     loadOptions = true,
 }) {
+    const expFilter = filters?.expFilter || 'all';
+    const isExpFiltered = expFilter !== 'all';
+
+    const apiFilters = useMemo(() => {
+        const { expFilter: _ignored, ...rest } = filters || {};
+        return rest;
+    }, [filters]);
+
     const listParams = useMemo(
         () => ({
-            page: currentPage,
-            limit: pageSize,
-            ...filters,
+            page: isExpFiltered ? 1 : currentPage,
+            limit: isExpFiltered ? 200000 : pageSize,
+            ...apiFilters,
         }),
-        [currentPage, pageSize, filters],
+        [isExpFiltered, currentPage, pageSize, apiFilters],
     );
 
     const devicesKey = ['devices', listParams];
@@ -38,11 +49,30 @@ export function useManageDevicesData({
         dedupingInterval: 10_000,
     });
 
-    const devices = devicesRes?.devices || [];
-    const total =
-        devicesRes?.total ??
-        devicesRes?.pagination?.total ??
-        (Array.isArray(devicesRes?.devices) ? devicesRes.devices.length : 0);
+    const accessToken = useAuthStore((s) => s.accessToken);
+    const { data: paygpsExpRes, mutate: mutateExp } = useSWR(
+        accessToken ? ['shared-paygps-exp-map', accessToken] : null,
+        () => getSharedPaygpsExpMap(),
+        {
+            revalidateOnFocus: false,
+            dedupingInterval: 60_000,
+        },
+    );
+
+    const expByImei = useMemo(() => paygpsExpRes?.map || {}, [paygpsExpRes]);
+
+    const { devices, total } = useMemo(
+        () =>
+            applyManageDevicesExpiration({
+                rawDevices: devicesRes?.devices || [],
+                expByImei,
+                expFilter,
+                currentPage,
+                pageSize,
+                apiTotal: devicesRes?.total ?? devicesRes?.pagination?.total ?? 0,
+            }),
+        [devicesRes, expByImei, expFilter, currentPage, pageSize],
+    );
 
     // Master Data (Chỉ fetch khi loadOptions = true để ưu tiên render bảng trước)
     const { deviceCategories, dcLoading, mutateDeviceCategories } = useMasterDeviceCategories(loadOptions);
@@ -57,6 +87,7 @@ export function useManageDevicesData({
             mutateDeviceCategories?.(true),
             mutateVehicleCategories?.(true),
             mutateUserOptions?.(true),
+            mutateExp?.(() => getSharedPaygpsExpMap({ force: true }), { revalidate: false }),
         ]);
     };
 
@@ -64,6 +95,7 @@ export function useManageDevicesData({
         listParams,
         devices,
         total,
+        expByImei,
         devicesLoading,
         devicesValidating,
         mutateDevices,

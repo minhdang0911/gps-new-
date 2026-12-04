@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Card, Input, Button, Table, Space, Typography, Row, Col, Popconfirm, FloatButton } from 'antd';
+import { Card, Input, Button, Table, Space, Typography, Row, Col, Popconfirm, FloatButton, Select } from 'antd';
 import {
     SearchOutlined,
     PlusOutlined,
@@ -16,6 +16,7 @@ import {
 } from '@ant-design/icons';
 
 import CommandBarTrigger from '../../components/common/CommandBarTrigger';
+import { formatExpirationBadge } from '../../monitor/util/monitorExpiration';
 
 const { Title, Text } = Typography;
 
@@ -81,6 +82,19 @@ export default function DeviceListView({
                 width: 200,
                 sorter: (a, b) => (a.device_category_id?.name || '').localeCompare(b.device_category_id?.name || ''),
                 render: (d) => d?.name || '-',
+            },
+            {
+                title: t.expiryDate || (isEn ? 'Expiry date' : 'Ngày hết hạn'),
+                dataIndex: 'date_exp',
+                width: 210,
+                sorter: (a, b) =>
+                    (a.date_exp ? new Date(a.date_exp).getTime() : 0) -
+                    (b.date_exp ? new Date(b.date_exp).getTime() : 0),
+                render: (val) => {
+                    const badge = formatExpirationBadge(val, isEn);
+                    if (!badge) return '-';
+                    return <span style={{ color: badge.color, fontWeight: 600 }}>{badge.text}</span>;
+                },
             },
             {
                 title: t.phone,
@@ -234,32 +248,57 @@ export default function DeviceListView({
 
             <Card data-tour="filters">
                 <Row gutter={[12, 12]}>
-                    <Col xs={24} md={6}>
+                    <Col xs={24} sm={12} md={4}>
                         <Input
                             placeholder={t.filters.phone}
                             value={filters.phone_number}
                             onChange={(e) => setFilters((f) => ({ ...f, phone_number: e.target.value }))}
                         />
                     </Col>
-                    <Col xs={24} md={6}>
+                    <Col xs={24} sm={12} md={4}>
                         <Input
                             placeholder={t.filters.plate}
                             value={filters.license_plate}
                             onChange={(e) => setFilters((f) => ({ ...f, license_plate: e.target.value }))}
                         />
                     </Col>
-                    <Col xs={24} md={6}>
+                    <Col xs={24} sm={12} md={5}>
                         <Input
                             placeholder={t.filters.imei}
                             value={filters.imei}
                             onChange={(e) => setFilters((f) => ({ ...f, imei: e.target.value }))}
                         />
                     </Col>
-                    <Col xs={24} md={6}>
+                    <Col xs={24} sm={12} md={5}>
                         <Input
                             placeholder={t.filters.driver}
                             value={filters.driver}
                             onChange={(e) => setFilters((f) => ({ ...f, driver: e.target.value }))}
+                        />
+                    </Col>
+                    <Col xs={24} sm={12} md={6}>
+                        <Select
+                            style={{ width: '100%' }}
+                            value={filters.expFilter || 'all'}
+                            aria-label={isEn ? 'Service term filter' : 'Lọc thời hạn dịch vụ'}
+                            labelRender={({ label }) => (
+                                <span>
+                                    <span style={{ color: '#64748b' }}>
+                                        {isEn ? 'Service term: ' : 'Thời hạn: '}
+                                    </span>
+                                    {label}
+                                </span>
+                            )}
+                            onChange={(val) => {
+                                setFilters((f) => ({ ...f, expFilter: val }));
+                                setCurrentPage(1);
+                            }}
+                            options={[
+                                { value: 'all', label: isEn ? 'All' : 'Tất cả' },
+                                { value: 'active', label: isEn ? 'Active (> 30 days)' : 'Còn hiệu lực (> 30 ngày)' },
+                                { value: 'soon', label: isEn ? 'Expiring soon (≤ 30 days)' : 'Sắp hết hạn (≤ 30 ngày)' },
+                                { value: 'expired', label: isEn ? 'Expired' : 'Đã hết hạn' },
+                            ]}
                         />
                     </Col>
                 </Row>
@@ -302,7 +341,7 @@ export default function DeviceListView({
                             }}
                             // ✅ desktop: fixed works, mobile: no fixed but still scroll
                             scroll={{
-                                x: 1500,
+                                x: 1750,
                             }}
                         />
                     </div>

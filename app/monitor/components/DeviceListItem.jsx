@@ -37,7 +37,7 @@ const highlightText = (text, keyword) => {
 const DeviceListItem = React.memo(({ d, idx, isActive, socForItem, expEntry, isEn, unknownPlateText, phoneLabel, onSelectDevice, searchText }) => {
     const driverName = getDriverName(d);
     const NA_TEXT = isEn ? 'N/A' : 'Chưa rõ';
-    const expBadge = formatExpirationBadge(expEntry?.date_exp, isEn);
+    const expBadge = formatExpirationBadge(expEntry?.date_exp || d?.date_exp || null, isEn);
 
     return (
         <div

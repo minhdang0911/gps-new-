@@ -186,7 +186,7 @@ export function useOverviewData() {
                 const expInfo = d?.imei ? expByImei[String(d.imei).trim()] : null;
                 return {
                     ...d,
-                    date_exp: expInfo?.date_exp || null,
+                    date_exp: expInfo?.date_exp || d?.date_exp || null,
                     paygps_active: expInfo?.active ?? null,
                 };
             }),

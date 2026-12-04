@@ -1,12 +1,22 @@
-export async function exportDevicesExcel({ getDevices, total, filters, t, isEn, getTodayForFileName }) {
+import { matchesDeviceExpirationFilter } from '../../monitor/util/monitorExpiration';
+import { formatDateKeyVN, toLocalDateKey } from '../../overview/util/expirationStats';
+
+export async function exportDevicesExcel({ getDevices, total, filters, expByImei = {}, t, isEn, getTodayForFileName }) {
+    const expFilter = filters?.expFilter || 'all';
+    const { expFilter: _ignored, ...apiFilters } = filters || {};
+
     // 1) fetch all
     const resAll = await getDevices({
         page: 1,
-        limit: total || 999999,
-        ...filters,
+        limit: expFilter !== 'all' ? 200000 : (total || 999999),
+        ...apiFilters,
     });
 
-    const allDevices = resAll?.devices || [];
+    const rawDevices = resAll?.devices || [];
+    const allDevices =
+        expFilter === 'all'
+            ? rawDevices
+            : rawDevices.filter((d) => matchesDeviceExpirationFilter(d, expByImei, expFilter));
     if (!allDevices.length) {
         return { ok: false, reason: 'NO_DATA' };
     }
@@ -14,17 +24,22 @@ export async function exportDevicesExcel({ getDevices, total, filters, t, isEn, 
     const XLSX = await import('xlsx-js-style');
     const { saveAs } = await import('file-saver');
 
-    const excelData = allDevices.map((d) => ({
-        IMEI: d.imei,
-        'Loại thiết bị': d.device_category_id?.name || '-',
-        'Số ĐT': d.phone_number || '-',
-        'Biển số': d.license_plate || '-',
-        KháchHàng: d.user_id?.email || 'Chưa gán',
-        ĐạiLý: d.distributor_id?.username || '-',
-        // Active: d.active ? 'Có' : 'Không',
-        NgàyTạo: new Date(d.createdAt).toLocaleString('vi-VN'),
-        Driver: d.driver || '-',
-    }));
+    const excelData = allDevices.map((d) => {
+        const imeiKey = d?.imei ? String(d.imei).trim() : '';
+        const expDate = expByImei?.[imeiKey]?.date_exp || d?.date_exp || null;
+        return {
+            IMEI: d.imei,
+            'Loại thiết bị': d.device_category_id?.name || '-',
+            'Ngày hết hạn': expDate ? formatDateKeyVN(toLocalDateKey(expDate)) : '-',
+            'Số ĐT': d.phone_number || '-',
+            'Biển số': d.license_plate || '-',
+            KháchHàng: d.user_id?.email || 'Chưa gán',
+            ĐạiLý: d.distributor_id?.username || '-',
+            // Active: d.active ? 'Có' : 'Không',
+            NgàyTạo: new Date(d.createdAt).toLocaleString('vi-VN'),
+            Driver: d.driver || '-',
+        };
+    });
 
     const ws = XLSX.utils.json_to_sheet(excelData, { origin: 'A2' });
     const headers = Object.keys(excelData[0]);

@@ -51,12 +51,13 @@ export default function ManageDevicesPage() {
     const t = isEn ? locales.en.manageDevices : locales.vi.manageDevices;
 
     const [filters, setFilters] = useState(() => {
-        if (typeof window === 'undefined') return { phone_number: '', license_plate: '', imei: '', driver: '' };
+        const empty = { phone_number: '', license_plate: '', imei: '', driver: '', expFilter: 'all' };
+        if (typeof window === 'undefined') return empty;
         try {
             const saved = sessionStorage.getItem(FILTER_SESSION_KEY);
-            return saved ? JSON.parse(saved) : { phone_number: '', license_plate: '', imei: '', driver: '' };
+            return saved ? { ...empty, ...JSON.parse(saved) } : empty;
         } catch {
-            return { phone_number: '', license_plate: '', imei: '', driver: '' };
+            return empty;
         }
     });
 
@@ -84,6 +85,7 @@ export default function ManageDevicesPage() {
     const {
         devices,
         total,
+        expByImei,
         devicesLoading,
         devicesValidating,
         mutateDevices,
@@ -141,7 +143,7 @@ export default function ManageDevicesPage() {
 
     const onExportExcel = async () => {
         try {
-            const rs = await exportDevicesExcel({ getDevices, total, filters, t, isEn, getTodayForFileName });
+            const rs = await exportDevicesExcel({ getDevices, total, filters, expByImei, t, isEn, getTodayForFileName });
             if (!rs.ok && rs.reason === 'NO_DATA') return message.warning(t.noData);
             message.success(t.exportSuccess || (isEn ? 'Export Excel success' : 'Xuất Excel thành công'));
         } catch {

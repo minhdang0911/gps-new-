@@ -3,7 +3,7 @@ import { getExpirationStatus, formatDateKeyVN, toLocalDateKey } from '../../over
 export function getDeviceExpirationInfo(device, expByImei = {}, nowMs = Date.now()) {
     const imei = device?.imei ? String(device.imei).trim() : '';
     const entry = imei ? expByImei?.[imei] : null;
-    const expDate = entry?.date_exp || null;
+    const expDate = entry?.date_exp || device?.date_exp || null;
     const { status, daysLeft } = getExpirationStatus(expDate, nowMs);
     const expDateLabel = expDate ? formatDateKeyVN(toLocalDateKey(expDate)) : '';
 
