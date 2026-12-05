@@ -19,22 +19,40 @@ export function filterOverviewExportItems(items = [], mode = 'all', nowMs = Date
     return items;
 }
 
-export function buildExpiredExportColumns(device, expInfo) {
+export function buildExpiredExportColumns(device, expInfo, isEn = false) {
     const overdueDays = typeof expInfo?.daysLeft === 'number' ? Math.max(0, Math.abs(expInfo.daysLeft)) : '';
+    const dateVal = device?.date_exp ? formatDateKeyVN(toLocalDateKey(device.date_exp)) : '--';
+    if (isEn) {
+        return {
+            'Driver': device?.driver || '--',
+            'Phone': device?.phone_number || '--',
+            'Expiration Date': dateVal,
+            'Overdue (days)': overdueDays,
+        };
+    }
     return {
         'Tài xế': device?.driver || '--',
         'Số điện thoại': device?.phone_number || '--',
-        'Ngày hết hạn': device?.date_exp ? formatDateKeyVN(toLocalDateKey(device.date_exp)) : '--',
+        'Ngày hết hạn': dateVal,
         'Quá hạn (ngày)': overdueDays,
     };
 }
 
-export function buildSoonExportColumns(device, expInfo) {
+export function buildSoonExportColumns(device, expInfo, isEn = false) {
     const daysLeft = typeof expInfo?.daysLeft === 'number' ? Math.max(0, expInfo.daysLeft) : '';
+    const dateVal = device?.date_exp ? formatDateKeyVN(toLocalDateKey(device.date_exp)) : '--';
+    if (isEn) {
+        return {
+            'Driver': device?.driver || '--',
+            'Phone': device?.phone_number || '--',
+            'Expiration Date': dateVal,
+            'Days Left': daysLeft,
+        };
+    }
     return {
         'Tài xế': device?.driver || '--',
         'Số điện thoại': device?.phone_number || '--',
-        'Ngày hết hạn': device?.date_exp ? formatDateKeyVN(toLocalDateKey(device.date_exp)) : '--',
+        'Ngày hết hạn': dateVal,
         'Còn lại (ngày)': daysLeft,
     };
 }

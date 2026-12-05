@@ -21,9 +21,9 @@ export default function OverviewStatsRow({
     totalDevices,
     displayOnline,
     displayOffline,
-    displayExpiring,
     expSummary,
     expDateFilter,
+    expStatusFilter,
     onOpenExpStats,
     distributorStats = [],
     distributorFilter,
@@ -34,9 +34,13 @@ export default function OverviewStatsRow({
     isEn,
 }) {
     const t = (vi, en) => (isEn ? en : vi);
+    const expiredCount = expSummary?.expiredCount || 0;
+    const soonCount = expSummary?.soonCount || 0;
+    const isExpiredActive = mapFilter === 'expired' || (mapFilter === 'exp' && expStatusFilter === 'expired');
+    const isSoonActive = mapFilter === 'soon' || (mapFilter === 'exp' && (expStatusFilter === 'soon' || expStatusFilter === 'expiring'));
 
     return (
-        <div className="ov-stats-row" style={isAdmin && !loading && distributorStats.length > 0 ? { '--stat-cols': '5' } : undefined}>
+        <div className="ov-stats-row" style={isAdmin && !loading && distributorStats.length > 0 ? { '--stat-cols': '6' } : undefined}>
             <StatCard
                 icon={<FleetTotalIcon size={24} color="#1d4ed8" />}
                 label={t('Tổng thiết bị', 'Total Devices')}
@@ -79,24 +83,40 @@ export default function OverviewStatsRow({
                 isEn={isEn}
             />
             <StatCard
+                icon={<FleetExpiringIcon size={24} color="#dc2626" />}
+                label={t('Đã hết hạn', 'Expired')}
+                value={loading ? '—' : expiredCount.toLocaleString()}
+                sub={
+                    expDateFilter && expStatusFilter === 'expired'
+                        ? t(`Đang lọc: ${formatPeriodLabel(expDateFilter, undefined, isEn)}`, `Filter: ${formatPeriodLabel(expDateFilter, undefined, isEn)}`)
+                        : expiredCount > 0
+                            ? t('Thiết bị quá hạn dịch vụ', 'Service overdue')
+                            : t('Không có thiết bị hết hạn', 'No expired devices')
+                }
+                accentColor="#dc2626"
+                badgeText={expiredCount > 0 ? t('QUÁ HẠN', 'EXPIRED') : t('BÌNH THƯỜNG', 'NORMAL')}
+                onClick={expiredCount > 0 || isExpiredActive ? () => setMapFilter('expired') : onOpenExpStats}
+                active={isExpiredActive}
+                actionHint={expiredCount > 0 || isExpiredActive ? undefined : t('Thống kê →', 'Stats →')}
+                loading={loading}
+                isEn={isEn}
+            />
+            <StatCard
                 icon={<FleetExpiringIcon size={24} color="#d97706" />}
                 label={t('Sắp hết hạn', 'Expiring Soon')}
-                value={loading ? '—' : displayExpiring.toLocaleString()}
+                value={loading ? '—' : soonCount.toLocaleString()}
                 sub={
-                    expDateFilter
+                    expDateFilter && expStatusFilter !== 'expired'
                         ? t(`Đang lọc: ${formatPeriodLabel(expDateFilter, undefined, isEn)}`, `Filter: ${formatPeriodLabel(expDateFilter, undefined, isEn)}`)
-                        : displayExpiring > 0
-                            ? t(
-                                `${expSummary?.expiredCount || 0} hết hạn • ${expSummary?.soonCount || 0} sắp hết hạn (<30d)`,
-                                `${expSummary?.expiredCount || 0} expired • ${expSummary?.soonCount || 0} soon (<30d)`
-                            )
+                        : soonCount > 0
+                            ? t('Hết hạn trong < 30 ngày', 'Due within < 30 days')
                             : t('Không có thiết bị sắp hết hạn', 'No expiring devices (<30d)')
                 }
                 accentColor="#d97706"
-                badgeText={displayExpiring > 0 ? t('CẦN XỬ LÝ', 'URGENT') : t('BÌNH THƯỜNG', 'NORMAL')}
-                onClick={displayExpiring > 0 || expDateFilter || mapFilter === 'exp' ? () => setMapFilter('exp') : onOpenExpStats}
-                active={mapFilter === 'exp'}
-                actionHint={displayExpiring > 0 || expDateFilter || mapFilter === 'exp' ? undefined : t('Thống kê →', 'Stats →')}
+                badgeText={soonCount > 0 ? t('CẦN XỬ LÝ', 'URGENT') : t('BÌNH THƯỜNG', 'NORMAL')}
+                onClick={soonCount > 0 || isSoonActive ? () => setMapFilter('soon') : onOpenExpStats}
+                active={isSoonActive}
+                actionHint={soonCount > 0 || isSoonActive ? undefined : t('Thống kê →', 'Stats →')}
                 loading={loading}
                 isEn={isEn}
             />

@@ -16,11 +16,10 @@ const EXP_EXCEL_STYLES = {
     },
 };
 
-export async function exportDevicesExcel({ getDevices, total, filters, expByImei = {}, t, isEn, getTodayForFileName }) {
+export async function exportDevicesExcel({ getDevices, total, filters, expByImei = {}, t, isEn = false, getTodayForFileName }) {
     const expFilter = filters?.expFilter || 'all';
     const { expFilter: _ignored, ...apiFilters } = filters || {};
 
-    // 1) fetch all
     const resAll = await getDevices({
         page: 1,
         limit: expFilter !== 'all' ? 200000 : (total || 999999),
@@ -39,6 +38,16 @@ export async function exportDevicesExcel({ getDevices, total, filters, expByImei
     const XLSX = await import('xlsx-js-style');
     const { saveAs } = await import('file-saver');
 
+    const colDeviceType = t?.deviceType || (isEn ? 'Device Type' : 'Loại thiết bị');
+    const colExpiry = t?.expiryDate || (isEn ? 'Expiry Date' : 'Ngày hết hạn');
+    const colPhone = t?.phone || (isEn ? 'Phone' : 'Số ĐT');
+    const colPlate = t?.plate || (isEn ? 'License Plate' : 'Biển số');
+    const colCustomer = isEn ? 'Customer' : 'KháchHàng';
+    const colDistributor = t?.distributor || (isEn ? 'Distributor' : 'ĐạiLý');
+    const colCreatedAt = t?.createdDate || (isEn ? 'Created At' : 'NgàyTạo');
+    const colDriver = t?.driver || (isEn ? 'Driver' : 'Lái xe');
+    const unassignedLabel = isEn ? 'Unassigned' : 'Chưa gán';
+
     const rowExpStatuses = [];
     const excelData = allDevices.map((d) => {
         const imeiKey = d?.imei ? String(d.imei).trim() : '';
@@ -48,22 +57,21 @@ export async function exportDevicesExcel({ getDevices, total, filters, expByImei
         const dateKey = expDate ? toLocalDateKey(expDate) : '';
         return {
             IMEI: d.imei,
-            'Loại thiết bị': d.device_category_id?.name || '-',
-            'Ngày hết hạn': dateKey ? formatDateKeyVN(dateKey) : '-',
-            'Số ĐT': d.phone_number || '-',
-            'Biển số': d.license_plate || '-',
-            KháchHàng: d.user_id?.email || 'Chưa gán',
-            ĐạiLý: d.distributor_id?.username || '-',
-            // Active: d.active ? 'Có' : 'Không',
-            NgàyTạo: new Date(d.createdAt).toLocaleString('vi-VN'),
-            Driver: d.driver || '-',
+            [colDeviceType]: d.device_category_id?.name || '-',
+            [colExpiry]: dateKey ? formatDateKeyVN(dateKey) : '-',
+            [colPhone]: d.phone_number || '-',
+            [colPlate]: d.license_plate || '-',
+            [colCustomer]: d.user_id?.email || unassignedLabel,
+            [colDistributor]: d.distributor_id?.username || '-',
+            [colCreatedAt]: new Date(d.createdAt).toLocaleString(isEn ? 'en-GB' : 'vi-VN'),
+            [colDriver]: d.driver || '-',
         };
     });
 
     const ws = XLSX.utils.json_to_sheet(excelData, { origin: 'A2' });
     const headers = Object.keys(excelData[0]);
 
-    const title = 'Báo cáo danh sách thiết bị';
+    const title = isEn ? 'Device List Report' : 'Báo cáo danh sách thiết bị';
     ws['A1'] = { v: title, t: 's' };
     ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: headers.length - 1 } }];
 
@@ -93,9 +101,8 @@ export async function exportDevicesExcel({ getDevices, total, filters, expByImei
     });
 
     const range = XLSX.utils.decode_range(ws['!ref']);
-    const activeCol = headers.indexOf('Active');
-    const khCol = headers.indexOf('KháchHàng');
-    const expCol = headers.indexOf('Ngày hết hạn');
+    const khCol = headers.indexOf(colCustomer);
+    const expCol = headers.indexOf(colExpiry);
 
     for (let R = range.s.r; R <= range.e.r; R++) {
         for (let C = range.s.c; C <= range.e.c; C++) {
@@ -124,10 +131,7 @@ export async function exportDevicesExcel({ getDevices, total, filters, expByImei
                         cell.s.font = expStyle.font;
                     }
                 }
-                if (C === activeCol && String(cell.v).trim() === 'Không') {
-                    cell.s.fill = { fgColor: { rgb: 'FFC7CE' } };
-                }
-                if (C === khCol && String(cell.v).trim() === 'Chưa gán') {
+                if (C === khCol && String(cell.v).trim() === unassignedLabel) {
                     cell.s.fill = { fgColor: { rgb: 'FFF2CC' } };
                 }
             }
@@ -147,7 +151,8 @@ export async function exportDevicesExcel({ getDevices, total, filters, expByImei
     XLSX.utils.book_append_sheet(wb, ws, 'Devices');
 
     const excelBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array', cellStyles: true });
-    saveAs(new Blob([excelBuffer]), `DanhSachThietBi_${getTodayForFileName()}.xlsx`);
+    const filePrefix = isEn ? 'DeviceList' : 'DanhSachThietBi';
+    saveAs(new Blob([excelBuffer]), `${filePrefix}_${getTodayForFileName()}.xlsx`);
 
     return { ok: true };
 }

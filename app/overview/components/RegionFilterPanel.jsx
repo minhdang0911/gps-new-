@@ -169,10 +169,10 @@ export default function RegionFilterPanel({
                 if (dists && dists.size > 0) {
                     for (const distId of dists) {
                         const dist = (districtCache[provId] || []).find((d) => d.id === distId);
-                        if (dist) await exportByRegion({ devices: toExport, cruiseByImei, province: prov, district: { properties: { ma_huyen: dist.id, ten_huyen: dist.name, loai: dist.full_name?.split(' ')[0] || '' } }, provinces });
+                        if (dist) await exportByRegion({ devices: toExport, cruiseByImei, province: prov, district: { properties: { ma_huyen: dist.id, ten_huyen: dist.name, loai: dist.full_name?.split(' ')[0] || '' } }, provinces, isEn });
                     }
                 } else {
-                    await exportByRegion({ devices: toExport, cruiseByImei, province: prov, district: null, provinces });
+                    await exportByRegion({ devices: toExport, cruiseByImei, province: prov, district: null, provinces, isEn });
                 }
             }
         } finally { setExporting(false); }

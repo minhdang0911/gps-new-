@@ -22,12 +22,12 @@ export default function OverviewPage() {
     const data = useOverviewData();
     const {
         devices, cruiseByImei, provinces, loading, refreshing, lastUpdated,
-        mapFilter, toggleFilter, expDateFilter, applyExpMapFilter,
+        mapFilter, toggleFilter, expDateFilter, expStatusFilter, applyExpMapFilter,
         distributorFilter, setDistributorFilter,
         regionFilter, setRegionFilter, highlightDevice, setHighlightDevice,
         viewMode, setViewMode, isAdmin, isEn, onlineMap, distributorOptions,
         distributorStats, filteredDevices, regionFilteredDevices,
-        displayTotal, displayOnline, displayOffline, displayExpiring, expSummary,
+        displayTotal, displayOnline, displayOffline, expSummary,
         totalDevices, fetchAll, handleExport, setDrillDevices, drillDevices,
     } = data;
 
@@ -133,9 +133,9 @@ export default function OverviewPage() {
                 totalDevices={totalDevices}
                 displayOnline={displayOnline}
                 displayOffline={displayOffline}
-                displayExpiring={displayExpiring}
                 expSummary={expSummary}
                 expDateFilter={expDateFilter}
+                expStatusFilter={expStatusFilter}
                 onOpenExpStats={() => setExpModalOpen(true)}
                 distributorStats={distributorStats}
                 distributorFilter={distributorFilter}
@@ -182,7 +182,7 @@ export default function OverviewPage() {
                             cruiseByImei={cruiseByImei}
                             height={fullscreen ? '100%' : mapHeight}
                             fullscreen={fullscreen}
-                            forceAllDevices={(mapFilter === 'online' || mapFilter === 'offline' || mapFilter === 'exp') && filteredDevices.length <= 500}
+                            forceAllDevices={(mapFilter === 'online' || mapFilter === 'offline' || mapFilter === 'exp' || mapFilter === 'expired' || mapFilter === 'soon') && filteredDevices.length <= 500}
                             highlightDevice={highlightDevice}
                             onDrillChange={setDrillDevices}
                         />

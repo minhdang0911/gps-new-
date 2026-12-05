@@ -242,6 +242,7 @@ const VehicleCategoryPage = () => {
         const res = exportVehicleCategoriesExcel({
             data,
             t,
+            isEn,
             getManufacturerLabel,
             getMifLabel: getMifLabel,
             getDeviceTypeLabel,

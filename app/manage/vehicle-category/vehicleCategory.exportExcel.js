@@ -2,13 +2,13 @@ import * as XLSX from 'xlsx-js-style';
 import { saveAs } from 'file-saver';
 import { getTodayForFileName } from '../../util/FormatDate';
 
-export function exportVehicleCategoriesExcel({ data, t, getManufacturerLabel, getMifLabel, getDeviceTypeLabel }) {
+export function exportVehicleCategoriesExcel({ data, t, isEn = false, getManufacturerLabel, getMifLabel, getDeviceTypeLabel }) {
     if (!data?.length) return { ok: false, reason: 'NO_DATA' };
 
     const excelData = data.map((item) => ({
         [t.columns.name]: item.name || '',
         [t.columns.manufacturer]: getManufacturerLabel(item.manufacturer),
-        Năm: item.year || '',
+        [isEn ? 'Year' : 'Năm']: item.year || '',
         [t.columns.model]: item.model || '',
         [t.columns.origin]: getMifLabel(item.madeInFrom),
         [t.columns.deviceType]: getDeviceTypeLabel(item.deviceTypeId || item.deviceType_id),
@@ -81,7 +81,8 @@ export function exportVehicleCategoriesExcel({ data, t, getManufacturerLabel, ge
     XLSX.utils.book_append_sheet(wb, ws, 'VehicleCategories');
 
     const excelBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array', cellStyles: true });
-    saveAs(new Blob([excelBuffer]), `DanhSachDongXe_${getTodayForFileName()}.xlsx`);
+    const filePrefix = isEn ? 'VehicleCategories' : 'DanhSachDongXe';
+    saveAs(new Blob([excelBuffer]), `${filePrefix}_${getTodayForFileName()}.xlsx`);
 
     return { ok: true };
 }

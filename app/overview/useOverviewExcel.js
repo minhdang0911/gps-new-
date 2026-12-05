@@ -18,7 +18,7 @@ const isOnline = (cruiseItem) => {
 
 const getTodayStr = () => {
     const d = new Date();
-    return `${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}`;
+    return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
 };
 
 const safeName = (s) => String(s || '').replace(/[\/\\?%*:|"<>]/g, '_').replace(/\s+/g, '_').trim();
@@ -30,10 +30,9 @@ const getDistName = (device) => {
     return dist.name || dist.username || dist._id || '--';
 };
 
-// Apply common xlsx-js-style to a worksheet
-const applySheetStyle = (ws, rows, HDR_CLR, EVEN_BG) => {
+const applySheetStyle = (ws, rows, HDR_CLR, EVEN_BG, isEn = false) => {
     const headers = Object.keys(rows[0] || {});
-    const statusColIdx = headers.indexOf('Trạng thái');
+    const statusColIdx = headers.indexOf(isEn ? 'Status' : 'Trạng thái');
     const range = XLSX.utils.decode_range(ws['!ref']);
 
     headers.forEach((_, idx) => {
@@ -86,7 +85,56 @@ const applySheetStyle = (ws, rows, HDR_CLR, EVEN_BG) => {
     };
 };
 
- 
+const MODE_LABELS = {
+    vi: { online: 'Thiết bị Online', offline: 'Thiết bị Offline', expired: 'Thiết bị đã hết hạn', soon: 'Thiết bị sắp hết hạn', all: 'Toàn bộ thiết bị' },
+    en: { online: 'Online Devices', offline: 'Offline Devices', expired: 'Expired Devices', soon: 'Expiring Soon Devices', all: 'All Devices' },
+};
+
+const MODE_SLUGS = {
+    vi: { all: 'ToanBo', online: 'Online', offline: 'Offline', expired: 'DaHetHan', soon: 'SapHetHan' },
+    en: { all: 'All', online: 'Online', offline: 'Offline', expired: 'Expired', soon: 'ExpiringSoon' },
+};
+
+const buildOverviewRow = (x, i, resolveProvince, resolveDistrict, mode, isEn) => {
+    const timeStr = x.lastUpdate ? new Date(x.lastUpdate).toLocaleString(isEn ? 'en-GB' : 'vi-VN') : '--';
+    if (isEn) {
+        return {
+            'No.': i + 1,
+            'IMEI': x.device.imei || '',
+            'License Plate': x.device.license_plate || '',
+            'Device Name': x.device.name || '',
+            'Device Type': x.device.device_category_id?.name || x.device.device_category_id?.code || '',
+            'Distributor': getDistName(x.device),
+            ...(mode === 'expired' ? buildExpiredExportColumns(x.device, x.__exp, true) : {}),
+            ...(mode === 'soon' ? buildSoonExportColumns(x.device, x.__exp, true) : {}),
+            'Province/City': resolveProvince(x.cruise),
+            'District': resolveDistrict(x.cruise),
+            'Status': x.online ? 'Online' : 'Offline',
+            'Last Update': timeStr,
+            'Latitude (lat)': x.cruise?.lat ?? '',
+            'Longitude (lon)': x.cruise?.lon ?? '',
+            'Speed (km/h)': x.cruise?.vgp ?? '',
+        };
+    }
+    return {
+        'STT': i + 1,
+        'IMEI': x.device.imei || '',
+        'Biển số xe': x.device.license_plate || '',
+        'Tên thiết bị': x.device.name || '',
+        'Loại thiết bị': x.device.device_category_id?.name || x.device.device_category_id?.code || '',
+        'Đại lý': getDistName(x.device),
+        ...(mode === 'expired' ? buildExpiredExportColumns(x.device, x.__exp, false) : {}),
+        ...(mode === 'soon' ? buildSoonExportColumns(x.device, x.__exp, false) : {}),
+        'Tỉnh/TP': resolveProvince(x.cruise),
+        'Quận/Huyện': resolveDistrict(x.cruise),
+        'Trạng thái': x.online ? 'Online' : 'Offline',
+        'Cập nhật lần cuối': timeStr,
+        'Vĩ độ (lat)': x.cruise?.lat ?? '',
+        'Kinh độ (lon)': x.cruise?.lon ?? '',
+        'Tốc độ (km/h)': x.cruise?.vgp ?? '',
+    };
+};
+
 export async function exportOverviewExcel({
     devices,
     cruiseByImei,
@@ -94,6 +142,7 @@ export async function exportOverviewExcel({
     regionLabel = null,
     provinces = [],
     distributorName = null,
+    isEn = false,
 }) {
     const allWithStatus = devices.map((d) => {
         const cruise = cruiseByImei[d.imei];
@@ -103,24 +152,21 @@ export async function exportOverviewExcel({
     const filtered = filterOverviewExportItems(allWithStatus, mode);
 
     if (!filtered.length) {
-        message.warning(
-            mode === 'expired'
-                ? 'Không có thiết bị đã hết hạn để xuất!'
-                : mode === 'soon'
-                  ? 'Không có thiết bị sắp hết hạn (<= 30 ngày) để xuất!'
-                  : 'Không có dữ liệu để xuất!',
-        );
+        const emptyMsgs = {
+            expired: isEn ? 'No expired devices to export!' : 'Không có thiết bị đã hết hạn để xuất!',
+            soon: isEn ? 'No expiring soon devices (<= 30 days) to export!' : 'Không có thiết bị sắp hết hạn (<= 30 ngày) để xuất!',
+            all: isEn ? 'No data to export!' : 'Không có dữ liệu để xuất!',
+        };
+        message.warning(emptyMsgs[mode] || emptyMsgs.all);
         return;
     }
 
-    // Resolve province (haversine — sync)
     const resolveProvince = (cruise) => {
         if (!cruise?.lat || !cruise?.lon || !provinces.length) return '';
         return findNearest(cruise.lat, cruise.lon, provinces)?.full_name || '';
     };
 
-    // Resolve district (turf PIP — async, GeoJSON loaded once)
-    if (filtered.some(x => x.cruise?.lat && x.cruise?.lon)) {
+    if (filtered.some((x) => x.cruise?.lat && x.cruise?.lon)) {
         await loadDistrictGeoJson();
     }
     const resolveDistrict = (cruise) => {
@@ -133,64 +179,39 @@ export async function exportOverviewExcel({
         return `${loai} ${ten}`.trim();
     };
 
-    const rows = filtered.map((x, i) => ({
-        'STT':               i + 1,
-        'IMEI':              x.device.imei || '',
-        'Biển số xe':        x.device.license_plate || '',
-        'Tên thiết bị':      x.device.name || '',
-        'Loại thiết bị':     x.device.device_category_id?.name || x.device.device_category_id?.code || '',
-        'Đại lý':            getDistName(x.device),
-        ...(mode === 'expired' ? buildExpiredExportColumns(x.device, x.__exp) : {}),
-        ...(mode === 'soon' ? buildSoonExportColumns(x.device, x.__exp) : {}),
-        'Tỉnh/TP':           resolveProvince(x.cruise),
-        'Quận/Huyện':        resolveDistrict(x.cruise),
-        'Trạng thái':        x.online ? 'Online' : 'Offline',
-        'Cập nhật lần cuối': x.lastUpdate ? new Date(x.lastUpdate).toLocaleString('vi-VN') : '--',
-        'Vĩ độ (lat)':       x.cruise?.lat ?? '',
-        'Kinh độ (lon)':     x.cruise?.lon ?? '',
-        'Tốc độ (km/h)':     x.cruise?.vgp ?? '',
-    }));
-
-    const modeLabel =
-        mode === 'online'  ? 'Thiết bị Online' :
-        mode === 'offline' ? 'Thiết bị Offline' :
-        mode === 'expired' ? 'Thiết bị đã hết hạn' :
-        mode === 'soon'    ? 'Thiết bị sắp hết hạn' :
-        'Toàn bộ thiết bị';
+    const rows = filtered.map((x, i) => buildOverviewRow(x, i, resolveProvince, resolveDistrict, mode, isEn));
+    const langKey = isEn ? 'en' : 'vi';
+    const modeLabel = MODE_LABELS[langKey][mode] || MODE_LABELS[langKey].all;
 
     const hdrColor = mode === 'expired' ? 'DC2626' : mode === 'soon' ? 'D97706' : '1677FF';
     const subFill  = mode === 'expired' ? 'FEF2F2' : mode === 'soon' ? 'FFFBEB' : 'EBF2FF';
     const evenRow  = mode === 'expired' ? 'FFF5F5' : mode === 'soon' ? 'FEF9EE' : 'F5F8FF';
 
-    // Tiêu đề bao gồm các filter đang active
     const filterParts = [
-        distributorName ? `Đại lý: ${distributorName}` : null,
-        regionLabel     ? `Khu vực: ${regionLabel}`    : null,
+        distributorName ? `${isEn ? 'Distributor' : 'Đại lý'}: ${distributorName}` : null,
+        regionLabel     ? `${isEn ? 'Region' : 'Khu vực'}: ${regionLabel}`         : null,
     ].filter(Boolean);
     const filterSuffix = filterParts.length ? ` — ${filterParts.join(' | ')}` : '';
-    const titleText    = `Báo cáo ${modeLabel}${filterSuffix} — IKY GPS`;
-    const subtitleText = `Xuất lúc: ${new Date().toLocaleString('vi-VN')}  |  Tổng: ${filtered.length} thiết bị`;
+    const titleText    = isEn ? `${modeLabel} Report${filterSuffix} — IKY GPS` : `Báo cáo ${modeLabel}${filterSuffix} — IKY GPS`;
+    const subtitleText = isEn
+        ? `Exported at: ${new Date().toLocaleString('en-GB')}  |  Total: ${filtered.length} devices`
+        : `Xuất lúc: ${new Date().toLocaleString('vi-VN')}  |  Tổng: ${filtered.length} thiết bị`;
 
     const ws = XLSX.utils.json_to_sheet(rows, { origin: 'A3' });
     const colCount = Object.keys(rows[0]).length;
 
-    ws['A1'] = { v: titleText, t: 's' };
-    ws['!merges'] = [
-        { s: { r: 0, c: 0 }, e: { r: 0, c: colCount - 1 } },
-        { s: { r: 1, c: 0 }, e: { r: 1, c: colCount - 1 } },
-    ];
-    ws['A1'].s = { font: { bold: true, sz: 16, color: { rgb: 'FFFFFF' } }, fill: { fgColor: { rgb: hdrColor } }, alignment: { horizontal: 'center', vertical: 'center' } };
-    ws['A2'] = { v: subtitleText, t: 's' };
-    ws['A2'].s = { font: { italic: true, sz: 10, color: { rgb: '555555' } }, fill: { fgColor: { rgb: subFill } }, alignment: { horizontal: 'left', vertical: 'center' } };
+    ws['A1'] = { v: titleText, t: 's', s: { font: { bold: true, sz: 16, color: { rgb: 'FFFFFF' } }, fill: { fgColor: { rgb: hdrColor } }, alignment: { horizontal: 'center', vertical: 'center' } } };
+    ws['A2'] = { v: subtitleText, t: 's', s: { font: { italic: true, sz: 10, color: { rgb: '555555' } }, fill: { fgColor: { rgb: subFill } }, alignment: { horizontal: 'left', vertical: 'center' } } };
+    ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: colCount - 1 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: colCount - 1 } }];
     ws['!rows'] = [{ hpt: 28 }, { hpt: 18 }, { hpt: 22 }];
 
-    applySheetStyle(ws, rows, hdrColor, evenRow);
+    applySheetStyle(ws, rows, hdrColor, evenRow, isEn);
 
-    // Tên file: ThietBi_[Mode]_[DaiLy]_[KhuVuc]_dd-mm-yyyy.xlsx
-    const modeSlug = { all: 'ToanBo', online: 'Online', offline: 'Offline', expired: 'DaHetHan', soon: 'SapHetHan' }[mode] || 'ToanBo';
+    const modeSlug = MODE_SLUGS[langKey][mode] || MODE_SLUGS[langKey].all;
     const distSlug = distributorName ? `_${safeName(distributorName)}` : '';
     const regSlug  = regionLabel     ? `_${safeName(regionLabel)}`     : '';
-    const fileName = `ThietBi_${modeSlug}${distSlug}${regSlug}_${getTodayStr()}.xlsx`;
+    const filePrefix = isEn ? 'Devices' : 'ThietBi';
+    const fileName = `${filePrefix}_${modeSlug}${distSlug}${regSlug}_${getTodayStr()}.xlsx`;
     const sheetName = [modeLabel, distributorName, regionLabel].filter(Boolean).join(' - ').slice(0, 31);
 
     const wb = XLSX.utils.book_new();
@@ -199,10 +220,7 @@ export async function exportOverviewExcel({
     saveAs(new Blob([buf]), fileName);
 }
 
-/**
- * Xuất Excel theo khu vực — từ map drill-down context menu.
- */
-export async function exportByRegion({ devices, cruiseByImei, province, district, provinces }) {
+export async function exportByRegion({ devices, cruiseByImei, province, district, provinces, isEn = false }) {
     let filtered = devices.filter((d) => {
         const cruise = cruiseByImei[d.imei];
         if (!cruise?.lat || !cruise?.lon) return false;
@@ -219,33 +237,30 @@ export async function exportByRegion({ devices, cruiseByImei, province, district
         });
     }
 
-    if (!filtered.length) { message.warning('Không có thiết bị nào thuộc khu vực đã chọn có dữ liệu GPS!'); return; }
+    if (!filtered.length) {
+        message.warning(isEn ? 'No devices with GPS data in the selected region!' : 'Không có thiết bị nào thuộc khu vực đã chọn có dữ liệu GPS!');
+        return;
+    }
 
     const regionLabel = district
         ? `${district.properties?.loai || ''} ${district.properties?.ten_huyen || ''} - ${province.full_name}`
         : province.full_name;
 
-    const titleText    = `Thiết bị khu vực: ${regionLabel} — IKY GPS`;
-    const subtitleText = `Xuất lúc: ${new Date().toLocaleString('vi-VN')}  |  Tổng: ${filtered.length} thiết bị`;
+    const titleText = isEn ? `Region Devices: ${regionLabel} — IKY GPS` : `Thiết bị khu vực: ${regionLabel} — IKY GPS`;
+    const subtitleText = isEn
+        ? `Exported at: ${new Date().toLocaleString('en-GB')}  |  Total: ${filtered.length} devices`
+        : `Xuất lúc: ${new Date().toLocaleString('vi-VN')}  |  Tổng: ${filtered.length} thiết bị`;
 
-    const rows = filtered.map((d, i) => {
-        const cruise = cruiseByImei[d.imei];
-        const online = isOnline(cruise);
-        const lastUpdate = cruise?.updatedAt || cruise?.createdAt;
-        return {
-            'STT':               i + 1,
-            'IMEI':              d.imei || '',
-            'Biển số xe':        d.license_plate || '',
-            'Tên thiết bị':      d.name || '',
-            'Loại thiết bị':     d.device_category_id?.name || d.device_category_id?.code || '',
-            'Đại lý':            getDistName(d),
-            'Trạng thái':        online ? 'Online' : 'Offline',
-            'Cập nhật lần cuối': lastUpdate ? new Date(lastUpdate).toLocaleString('vi-VN') : '--',
-            'Vĩ độ (lat)':       cruise?.lat ?? '',
-            'Kinh độ (lon)':     cruise?.lon ?? '',
-            'Tốc độ (km/h)':     cruise?.vgp ?? '',
-        };
-    });
+    const rows = filtered.map((d, i) =>
+        buildOverviewRow(
+            { device: d, cruise: cruiseByImei[d.imei], online: isOnline(cruiseByImei[d.imei]), lastUpdate: cruiseByImei[d.imei]?.updatedAt || cruiseByImei[d.imei]?.createdAt },
+            i,
+            () => province.full_name || '',
+            () => (district ? `${district.properties?.loai || ''} ${district.properties?.ten_huyen || ''}`.trim() : ''),
+            'region',
+            isEn,
+        ),
+    );
 
     const ws = XLSX.utils.json_to_sheet(rows, { origin: 'A3' });
     const colCount = Object.keys(rows[0]).length;
@@ -254,11 +269,12 @@ export async function exportByRegion({ devices, cruiseByImei, province, district
     ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: colCount - 1 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: colCount - 1 } }];
     ws['!rows'] = [{ hpt: 28 }, { hpt: 18 }, { hpt: 22 }];
 
-    applySheetStyle(ws, rows, '0F766E', 'F0FDFA');
+    applySheetStyle(ws, rows, '0F766E', 'F0FDFA', isEn);
 
     const provSlug = safeName(province.full_name);
     const distSlug = district ? `_${safeName(district.properties?.ten_huyen || '')}` : '';
-    const fileName = `KhuVuc_${provSlug}${distSlug}_${getTodayStr()}.xlsx`;
+    const filePrefix = isEn ? 'Region' : 'KhuVuc';
+    const fileName = `${filePrefix}_${provSlug}${distSlug}_${getTodayStr()}.xlsx`;
 
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, regionLabel.slice(0, 31));

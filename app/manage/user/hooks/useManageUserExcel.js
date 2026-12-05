@@ -119,7 +119,8 @@ export function useManageUserExcel({ users, canExport, roleLabelMap, isEnglish, 
                 cellStyles: true,
             });
 
-            saveAs(new Blob([excelBuffer]), `DanhSachNguoiDung_${getTodayForFileName()}.xlsx`);
+            const filePrefix = isEnglish ? 'UsersList' : 'DanhSachNguoiDung';
+            saveAs(new Blob([excelBuffer]), `${filePrefix}_${getTodayForFileName()}.xlsx`);
             message.success(translation.messages.exportSuccess);
         } catch (error) {
             console.error('EXPORT EXCEL ERROR', error);

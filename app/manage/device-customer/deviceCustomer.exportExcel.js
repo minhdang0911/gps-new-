@@ -2,7 +2,7 @@ import * as XLSX from 'xlsx-js-style';
 import { saveAs } from 'file-saver';
 import { getTodayForFileName } from '@/app/util/FormatDate';
 
-export function exportCustomerDevicesExcel({ t, customers, currentCustomerId, devices }) {
+export function exportCustomerDevicesExcel({ t, isEn = false, customers, currentCustomerId, devices }) {
     if (!currentCustomerId) return { ok: false, reason: 'NEED_CUSTOMER' };
     if (!devices?.length) return { ok: false, reason: 'NO_DEVICES' };
 
@@ -104,7 +104,8 @@ export function exportCustomerDevicesExcel({ t, customers, currentCustomerId, de
     XLSX.utils.book_append_sheet(wb, ws, 'CustomerDevices');
 
     const excelBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array', cellStyles: true });
-    saveAs(new Blob([excelBuffer]), `ThietBiKhachHang_${getTodayForFileName()}.xlsx`);
+    const filePrefix = isEn ? 'CustomerDevices' : 'ThietBiKhachHang';
+    saveAs(new Blob([excelBuffer]), `${filePrefix}_${getTodayForFileName()}.xlsx`);
 
     return { ok: true };
 }

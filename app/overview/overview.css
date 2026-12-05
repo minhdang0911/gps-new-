@@ -160,12 +160,12 @@
 /* ── Stats Grid ─────────────────────────────────────────────── */
 .ov-stats-row {
     display: grid;
-    grid-template-columns: repeat(var(--stat-cols, 4), 1fr);
+    grid-template-columns: repeat(var(--stat-cols, 5), 1fr);
     gap: 12px;
     margin-bottom: 16px;
 }
 
-@media (max-width: 1200px) { .ov-stats-row { --stat-cols: 3 !important; } }
+@media (max-width: 1280px) { .ov-stats-row { --stat-cols: 3 !important; } }
 @media (max-width: 900px)  { .ov-stats-row { --stat-cols: 2 !important; } }
 @media (max-width: 560px)  { .ov-stats-row { --stat-cols: 2 !important; gap: 8px; margin-bottom: 12px; } }
 @media (max-width: 380px)  { .ov-stats-row { --stat-cols: 1 !important; } }

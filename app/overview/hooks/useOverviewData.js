@@ -227,6 +227,9 @@ export function useOverviewData() {
     const filteredByMap = useMemo(() => {
         if (mapFilter === 'online') return devicesWithExp.filter((d) => onlineMap.get(d.imei));
         if (mapFilter === 'offline') return devicesWithExp.filter((d) => !onlineMap.get(d.imei));
+        if (mapFilter === 'expired' || mapFilter === 'soon') {
+            return devicesWithExp.filter((d) => d?.date_exp && getExpirationStatus(d.date_exp).status === mapFilter);
+        }
         if (mapFilter === 'exp') {
             return devicesWithExp.filter((d) => {
                 if (!d?.date_exp) return false;
@@ -298,9 +301,6 @@ export function useOverviewData() {
             } else if (cur !== 'exp') {
                 setExpDateFilter('');
                 setExpStatusFilter('expiring');
-            } else if (cur !== 'exp') {
-                setExpDateFilter('');
-                setExpStatusFilter('expiring');
             }
             return next;
         });
@@ -325,6 +325,7 @@ export function useOverviewData() {
             regionLabel,
             distributorName: distName,
             provinces,
+            isEn,
         });
     };
 

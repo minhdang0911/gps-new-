@@ -198,7 +198,7 @@ export default function DeviceCustomerPage() {
     };
 
     const onExportExcel = () => {
-        const res = exportCustomerDevicesExcel({ t, customers, currentCustomerId, devices });
+        const res = exportCustomerDevicesExcel({ t, isEn, customers, currentCustomerId, devices });
         if (!res.ok && res.reason === 'NEED_CUSTOMER') return message.warning(t.exportNeedCustomer);
         if (!res.ok && res.reason === 'NO_DEVICES') return message.warning(t.exportNoDevices);
         if (res.ok) message.success(t.exportSuccess);

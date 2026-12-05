@@ -32,7 +32,7 @@ export function exportDeviceCategoryExcel({ data, t, mifOptions, isEn }) {
         const excelData = data.map((item) => ({
             [t.columns.code]: item.code || '',
             [t.columns.name]: item.name || '',
-            Năm: item.year || '',
+            [isEn ? 'Year' : 'Năm']: item.year || '',
             Model: item.model || '',
             [t.columns.origin]: getMadeInFromLabel({ value: item.madeInFrom, mifOptions, isEn }),
             [t.columns.description]: item.description || '',
@@ -105,7 +105,8 @@ export function exportDeviceCategoryExcel({ data, t, mifOptions, isEn }) {
 
         const excelBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array', cellStyles: true });
 
-        saveAs(new Blob([excelBuffer]), `DanhSachDongThietBi_${getTodayForFileName()}.xlsx`);
+        const filePrefix = isEn ? 'DeviceCategories' : 'DanhSachDongThietBi';
+        saveAs(new Blob([excelBuffer]), `${filePrefix}_${getTodayForFileName()}.xlsx`);
         message.success(t.exportSuccess);
     } catch (err) {
         console.error('Export excel error:', err);
