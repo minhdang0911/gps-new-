@@ -1,5 +1,20 @@
 import { matchesDeviceExpirationFilter } from '../../monitor/util/monitorExpiration';
-import { formatDateKeyVN, toLocalDateKey } from '../../overview/util/expirationStats';
+import { formatDateKeyVN, toLocalDateKey, getExpirationStatus } from '../../overview/util/expirationStats';
+
+const EXP_EXCEL_STYLES = {
+    expired: {
+        fill: { fgColor: { rgb: 'FEE2E2' } },
+        font: { bold: true, color: { rgb: 'DC2626' } },
+    },
+    soon: {
+        fill: { fgColor: { rgb: 'FEF3C7' } },
+        font: { bold: true, color: { rgb: 'B45309' } },
+    },
+    active: {
+        fill: { fgColor: { rgb: 'DCFCE7' } },
+        font: { bold: false, color: { rgb: '15803D' } },
+    },
+};
 
 export async function exportDevicesExcel({ getDevices, total, filters, expByImei = {}, t, isEn, getTodayForFileName }) {
     const expFilter = filters?.expFilter || 'all';
@@ -24,13 +39,17 @@ export async function exportDevicesExcel({ getDevices, total, filters, expByImei
     const XLSX = await import('xlsx-js-style');
     const { saveAs } = await import('file-saver');
 
+    const rowExpStatuses = [];
     const excelData = allDevices.map((d) => {
         const imeiKey = d?.imei ? String(d.imei).trim() : '';
         const expDate = expByImei?.[imeiKey]?.date_exp || d?.date_exp || null;
+        const { status } = getExpirationStatus(expDate);
+        rowExpStatuses.push(status);
+        const dateKey = expDate ? toLocalDateKey(expDate) : '';
         return {
             IMEI: d.imei,
             'Loại thiết bị': d.device_category_id?.name || '-',
-            'Ngày hết hạn': expDate ? formatDateKeyVN(toLocalDateKey(expDate)) : '-',
+            'Ngày hết hạn': dateKey ? formatDateKeyVN(dateKey) : '-',
             'Số ĐT': d.phone_number || '-',
             'Biển số': d.license_plate || '-',
             KháchHàng: d.user_id?.email || 'Chưa gán',
@@ -76,6 +95,7 @@ export async function exportDevicesExcel({ getDevices, total, filters, expByImei
     const range = XLSX.utils.decode_range(ws['!ref']);
     const activeCol = headers.indexOf('Active');
     const khCol = headers.indexOf('KháchHàng');
+    const expCol = headers.indexOf('Ngày hết hạn');
 
     for (let R = range.s.r; R <= range.e.r; R++) {
         for (let C = range.s.c; C <= range.e.c; C++) {
@@ -96,6 +116,13 @@ export async function exportDevicesExcel({ getDevices, total, filters, expByImei
                 if (R % 2 === 0) {
                     cell.s.fill = cell.s.fill || {};
                     cell.s.fill.fgColor = cell.s.fill.fgColor || { rgb: 'F9F9F9' };
+                }
+                if (C === expCol) {
+                    const expStyle = EXP_EXCEL_STYLES[rowExpStatuses[R - 2]];
+                    if (expStyle) {
+                        cell.s.fill = expStyle.fill;
+                        cell.s.font = expStyle.font;
+                    }
                 }
                 if (C === activeCol && String(cell.v).trim() === 'Không') {
                     cell.s.fill = { fgColor: { rgb: 'FFC7CE' } };

@@ -3,7 +3,11 @@ import { saveAs } from 'file-saver';
 import { message } from 'antd';
 import { findNearest } from '../util/geo';
 import { loadDistrictGeoJson, findDistrictForPoint } from '../util/geoDistrict';
-import { filterOverviewExportItems, buildExpiredExportColumns } from './util/overviewExcelHelpers';
+import {
+    filterOverviewExportItems,
+    buildExpiredExportColumns,
+    buildSoonExportColumns,
+} from './util/overviewExcelHelpers';
 
 const isOnline = (cruiseItem) => {
     if (!cruiseItem) return false;
@@ -100,7 +104,11 @@ export async function exportOverviewExcel({
 
     if (!filtered.length) {
         message.warning(
-            mode === 'expired' ? 'Không có thiết bị đã hết hạn để xuất!' : 'Không có dữ liệu để xuất!',
+            mode === 'expired'
+                ? 'Không có thiết bị đã hết hạn để xuất!'
+                : mode === 'soon'
+                  ? 'Không có thiết bị sắp hết hạn (<= 30 ngày) để xuất!'
+                  : 'Không có dữ liệu để xuất!',
         );
         return;
     }
@@ -133,6 +141,7 @@ export async function exportOverviewExcel({
         'Loại thiết bị':     x.device.device_category_id?.name || x.device.device_category_id?.code || '',
         'Đại lý':            getDistName(x.device),
         ...(mode === 'expired' ? buildExpiredExportColumns(x.device, x.__exp) : {}),
+        ...(mode === 'soon' ? buildSoonExportColumns(x.device, x.__exp) : {}),
         'Tỉnh/TP':           resolveProvince(x.cruise),
         'Quận/Huyện':        resolveDistrict(x.cruise),
         'Trạng thái':        x.online ? 'Online' : 'Offline',
@@ -146,11 +155,12 @@ export async function exportOverviewExcel({
         mode === 'online'  ? 'Thiết bị Online' :
         mode === 'offline' ? 'Thiết bị Offline' :
         mode === 'expired' ? 'Thiết bị đã hết hạn' :
+        mode === 'soon'    ? 'Thiết bị sắp hết hạn' :
         'Toàn bộ thiết bị';
 
-    const hdrColor = mode === 'expired' ? 'DC2626' : '1677FF';
-    const subFill  = mode === 'expired' ? 'FEF2F2' : 'EBF2FF';
-    const evenRow  = mode === 'expired' ? 'FFF5F5' : 'F5F8FF';
+    const hdrColor = mode === 'expired' ? 'DC2626' : mode === 'soon' ? 'D97706' : '1677FF';
+    const subFill  = mode === 'expired' ? 'FEF2F2' : mode === 'soon' ? 'FFFBEB' : 'EBF2FF';
+    const evenRow  = mode === 'expired' ? 'FFF5F5' : mode === 'soon' ? 'FEF9EE' : 'F5F8FF';
 
     // Tiêu đề bao gồm các filter đang active
     const filterParts = [
@@ -177,7 +187,7 @@ export async function exportOverviewExcel({
     applySheetStyle(ws, rows, hdrColor, evenRow);
 
     // Tên file: ThietBi_[Mode]_[DaiLy]_[KhuVuc]_dd-mm-yyyy.xlsx
-    const modeSlug = { all: 'ToanBo', online: 'Online', offline: 'Offline', expired: 'DaHetHan' }[mode] || 'ToanBo';
+    const modeSlug = { all: 'ToanBo', online: 'Online', offline: 'Offline', expired: 'DaHetHan', soon: 'SapHetHan' }[mode] || 'ToanBo';
     const distSlug = distributorName ? `_${safeName(distributorName)}` : '';
     const regSlug  = regionLabel     ? `_${safeName(regionLabel)}`     : '';
     const fileName = `ThietBi_${modeSlug}${distSlug}${regSlug}_${getTodayStr()}.xlsx`;

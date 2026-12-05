@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Input, Modal, Pagination, Segmented, Tag } from 'antd';
 import SmartDatePicker from '../../components/common/SmartDatePicker';
 import { formatPeriodLabel, matchesPeriodKey, summarizeExpirations } from '../util/expirationStats';
@@ -17,22 +17,29 @@ const PICKER_CONFIG = {
     year: { viTitle: 'Thống kê theo năm', enTitle: 'By Year', viPlaceholder: 'Chọn năm (vd: 2027)', enPlaceholder: 'Pick year' },
 };
 
-export default function ExpirationStatsModal({ open, onClose, devices = [], onFilterMap, isEn }) {
+export default function ExpirationStatsModal({ open, onClose, devices = [], onFilterMap, onExport, isEn }) {
     const t = (vi, en) => (isEn ? en : vi);
     const [groupBy, setGroupBy] = useState('day');
     const [selectedPeriodKey, setSelectedPeriodKey] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
     const [searchText, setSearchText] = useState('');
     const [page, setPage] = useState(1);
+    const [nowMs, setNowMs] = useState(() => Date.now());
 
-    const summary = useMemo(() => summarizeExpirations(devices, Date.now(), { groupBy, isEn }), [devices, groupBy, isEn]);
+    useEffect(() => {
+        if (!open) return;
+        const id = setTimeout(() => setNowMs(Date.now()), 0);
+        return () => clearTimeout(id);
+    }, [open]);
+
+    const summary = useMemo(() => summarizeExpirations(devices, nowMs, { groupBy, isEn }), [devices, nowMs, groupBy, isEn]);
     const scopedDevices = useMemo(
         () => (statusFilter === 'all' ? summary.devicesWithExp : summary.devicesWithExp.filter((d) => d.__expStatus === statusFilter)),
         [summary.devicesWithExp, statusFilter]
     );
     const scopedSummary = useMemo(
-        () => (statusFilter === 'all' ? summary : summarizeExpirations(scopedDevices, Date.now(), { groupBy, isEn })),
-        [statusFilter, summary, scopedDevices, groupBy, isEn]
+        () => (statusFilter === 'all' ? summary : summarizeExpirations(scopedDevices, nowMs, { groupBy, isEn })),
+        [statusFilter, summary, scopedDevices, nowMs, groupBy, isEn]
     );
     const cfg = PICKER_CONFIG[groupBy] || PICKER_CONFIG.day;
 
@@ -160,11 +167,20 @@ export default function ExpirationStatsModal({ open, onClose, devices = [], onFi
                         )}
                     </div>
                 )}
-                {onFilterMap && filteredDevices.length > 0 && (
-                    <Button type="primary" size="small" onClick={() => onFilterMap({ dateKey: selectedPeriodKey, status: statusFilter })} style={{ marginLeft: 'auto' }}>
-                        {t(`Lọc ${filteredDevices.length} xe trên bản đồ`, `Show ${filteredDevices.length} on map`)}
-                    </Button>
-                )}
+                <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+                    {onExport && (statusFilter === 'soon' || statusFilter === 'expired') && filteredDevices.length > 0 && (
+                        <Button size="small" onClick={() => onExport(statusFilter)}>
+                            {statusFilter === 'expired'
+                                ? t('Xuất Excel hết hạn', 'Export expired')
+                                : t('Xuất Excel sắp hết hạn', 'Export expiring soon')}
+                        </Button>
+                    )}
+                    {onFilterMap && filteredDevices.length > 0 && (
+                        <Button type="primary" size="small" onClick={() => onFilterMap({ dateKey: selectedPeriodKey, status: statusFilter })}>
+                            {t(`Lọc ${filteredDevices.length} xe trên bản đồ`, `Show ${filteredDevices.length} on map`)}
+                        </Button>
+                    )}
+                </div>
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' }}>

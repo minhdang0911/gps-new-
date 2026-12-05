@@ -10,18 +10,11 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useOverviewData } from './hooks/useOverviewData';
 import OverviewStatsRow from './components/OverviewStatsRow';
 import OverviewMapCardHeader from './components/OverviewMapCardHeader';
-import DistributorSelect from './components/DistributorSelect';
-import ExcelDropdown from './components/ExcelDropdown';
-import RegionFilterPanel from './components/RegionFilterPanel';
+import OverviewHeaderActions from './components/OverviewHeaderActions';
 import DeviceTable from './components/DeviceTable';
 import ExpirationStatsModal from './components/ExpirationStatsModal';
 import VietnamMapDrillDown from './VietnamMapDrillDown';
-import {
-    FleetTotalIcon,
-    FleetExpiringIcon,
-    IconExcelCustom,
-    IconRefreshCustom,
-} from './OverviewIcons';
+import { FleetTotalIcon } from './OverviewIcons';
 import './map.css';
 import './overview.css';
 
@@ -29,13 +22,13 @@ export default function OverviewPage() {
     const data = useOverviewData();
     const {
         devices, cruiseByImei, provinces, loading, refreshing, lastUpdated,
-        mapFilter, setMapFilter, toggleFilter, expDateFilter, applyExpMapFilter,
+        mapFilter, toggleFilter, expDateFilter, applyExpMapFilter,
         distributorFilter, setDistributorFilter,
         regionFilter, setRegionFilter, highlightDevice, setHighlightDevice,
         viewMode, setViewMode, isAdmin, isEn, onlineMap, distributorOptions,
         distributorStats, filteredDevices, regionFilteredDevices,
         displayTotal, displayOnline, displayOffline, displayExpiring, expSummary,
-        totalDevices, fetchAll, handleExport, setDrillDevices, drillDevices, statDevices,
+        totalDevices, fetchAll, handleExport, setDrillDevices, drillDevices,
     } = data;
 
     const t = (vi, en) => (isEn ? en : vi);
@@ -69,9 +62,12 @@ export default function OverviewPage() {
     }, []);
 
     useEffect(() => {
-        updateHeight();
+        const raf = requestAnimationFrame(updateHeight);
         window.addEventListener('resize', updateHeight);
-        return () => window.removeEventListener('resize', updateHeight);
+        return () => {
+            cancelAnimationFrame(raf);
+            window.removeEventListener('resize', updateHeight);
+        };
     }, [updateHeight]);
 
     const formatLastUpdated = () => {
@@ -110,74 +106,26 @@ export default function OverviewPage() {
                     </div>
                 </div>
 
-                <div className="ov-header-actions">
-                    {isAdmin && distributorOptions.length > 0 && (
-                        <DistributorSelect
-                            value={distributorFilter}
-                            onChange={setDistributorFilter}
-                            options={distributorOptions}
-                            isEn={isEn}
-                        />
-                    )}
-                    <RegionFilterPanel
-                        provinces={provinces}
-                        devices={devices}
-                        cruiseByImei={cruiseByImei}
-                        onApply={setRegionFilter}
-                        disabled={loading || devices.length === 0}
-                        isEn={isEn}
-                    />
-                    <button
-                        type="button"
-                        className="ov-refresh-btn"
-                        onClick={() => setExpModalOpen(true)}
-                        disabled={loading || devices.length === 0}
-                    >
-                        <FleetExpiringIcon size={14} color="#d97706" />
-                        <span>{t('Thống kê hết hạn', 'Expiry Stats')}</span>
-                        {!loading && trackedExpCount > 0 && (
-                            <span
-                                style={{
-                                    background: '#fffbeb',
-                                    color: '#b45309',
-                                    border: '1px solid #fde68a',
-                                    borderRadius: 10,
-                                    padding: '0 6px',
-                                    fontSize: 11,
-                                    fontWeight: 700,
-                                }}
-                            >
-                                {trackedExpCount}
-                            </span>
-                        )}
-                    </button>
-                    <button
-                        type="button"
-                        className="ov-refresh-btn"
-                        onClick={() => handleExport('expired')}
-                        disabled={loading || devices.length === 0 || expSummary.expiredCount === 0}
-                        style={{ color: '#dc2626', borderColor: '#fecaca', background: '#fff5f5' }}
-                    >
-                        <IconExcelCustom />
-                        <span>{t('Xuất TB hết hạn', 'Export Expired')}</span>
-                        {!loading && expSummary.expiredCount > 0 && (
-                            <span style={{ background: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca', borderRadius: 10, padding: '0 6px', fontSize: 11, fontWeight: 700 }}>
-                                {expSummary.expiredCount}
-                            </span>
-                        )}
-                    </button>
-                    <ExcelDropdown
-                        onExport={handleExport}
-                        disabled={loading || devices.length === 0}
-                        regionActive={Boolean(regionFilter)}
-                        regionCount={regionFilteredDevices.length}
-                        isEn={isEn}
-                    />
-                    <button className="ov-refresh-btn" onClick={() => fetchAll(true, true)} disabled={refreshing || loading}>
-                        <IconRefreshCustom spinning={refreshing} size={14} />
-                        {t('Làm mới', 'Refresh')}
-                    </button>
-                </div>
+                <OverviewHeaderActions
+                    isAdmin={isAdmin}
+                    distributorOptions={distributorOptions}
+                    distributorFilter={distributorFilter}
+                    setDistributorFilter={setDistributorFilter}
+                    provinces={provinces}
+                    devices={devices}
+                    cruiseByImei={cruiseByImei}
+                    setRegionFilter={setRegionFilter}
+                    loading={loading}
+                    refreshing={refreshing}
+                    trackedExpCount={trackedExpCount}
+                    expSummary={expSummary}
+                    regionFilter={regionFilter}
+                    regionFilteredDevices={regionFilteredDevices}
+                    onOpenExpStats={() => setExpModalOpen(true)}
+                    onExport={handleExport}
+                    onRefresh={() => fetchAll(true, true)}
+                    isEn={isEn}
+                />
             </div>
 
             <OverviewStatsRow
@@ -206,6 +154,7 @@ export default function OverviewPage() {
                     applyExpMapFilter({ dateKey, status });
                     setExpModalOpen(false);
                 }}
+                onExport={handleExport}
                 isEn={isEn}
             />
 
