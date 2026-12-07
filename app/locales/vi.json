@@ -920,7 +920,11 @@
         },
         "result": {
             "label": "Kết quả",
-            "totalDistance": "Tổng km di chuyển:",
+            "totalDistance": "Quãng đường (GPS):",
+            "totalDistanceTooltip": "Tính từ tọa độ GPS dọc lộ trình (đã lọc nhiễu trôi đứng yên).",
+            "odoDistance": "Quãng đường (Đồng hồ xe):",
+            "odoDistanceTooltipPrefix": "Lấy theo chỉ số đồng hồ xe (ODO) trong khoảng thời gian đã chọn.",
+            "odoNoData": "Không có dữ liệu đồng hồ xe (ODO) trong lộ trình này.",
             "unitKm": "km"
         },
         "common": {

@@ -1,4 +1,4 @@
-import { buildMapSample } from '../cruiseUtils';
+import { buildMapSample, calcTotalDistanceKm } from '../cruiseUtils';
 import { filterStationaryAndJumps } from '../../lib/map/trajectorySimplifier';
 import { snapRouteToRoads } from '../../lib/map/roadSnap';
 
@@ -69,5 +69,22 @@ describe('cruise sparse parked stops and road routing', () => {
         } finally {
             global.fetch = origFetch;
         }
+    });
+
+    test('calcTotalDistanceKm ignores stationary GPS jitter while preserving real driving distance', () => {
+        const parkedDrift = Array.from({ length: 100 }, (_, i) => ({
+            lat: 10.8901 + (i % 2 === 0 ? 0.00005 : -0.00005),
+            lon: 106.65265 + (i % 3 === 0 ? 0.00006 : -0.00004),
+            spd: 0,
+            velocityNum: 0,
+        }));
+        expect(calcTotalDistanceKm(parkedDrift)).toBe(0);
+
+        const realDrive = [
+            { lat: 10.8901, lon: 106.65265, spd: 25, velocityNum: 25 },
+            { lat: 10.8946, lon: 106.65265, spd: 30, velocityNum: 30 },
+            { lat: 10.8991, lon: 106.65265, spd: 28, velocityNum: 28 },
+        ];
+        expect(calcTotalDistanceKm(realDrive)).toBeCloseTo(1.0, 1);
     });
 });

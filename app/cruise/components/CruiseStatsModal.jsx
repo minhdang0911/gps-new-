@@ -27,9 +27,25 @@ export default function CruiseStatsModal({
         >
             <div className="iky-cruise__stats">
                 <div className="iky-cruise__stats-row">
-                    <div className="iky-cruise__stats-k">{isEn ? 'Total distance' : 'Tổng quãng đường'}</div>
+                    <div className="iky-cruise__stats-k">{isEn ? 'Distance (GPS)' : 'Quãng đường (GPS)'}</div>
                     <div className="iky-cruise__stats-v">
-                        <b>{stats.totalDistanceKm.toFixed(3)} km</b>
+                        <b>{(stats?.totalDistanceKm ?? 0).toFixed(3)} km</b>
+                    </div>
+                </div>
+
+                <div className="iky-cruise__stats-row">
+                    <div className="iky-cruise__stats-k">{isEn ? 'Distance (Odometer)' : 'Quãng đường (Đồng hồ xe)'}</div>
+                    <div className="iky-cruise__stats-v">
+                        <b>
+                            {stats?.odoDistanceKm === null || stats?.odoDistanceKm === undefined
+                                ? '-- km'
+                                : `${stats.odoDistanceKm.toFixed(3)} km`}
+                        </b>{' '}
+                        {stats?.odoFirstMil != null && stats?.odoLastMil != null ? (
+                            <span>
+                                ({isEn ? 'Start' : 'Đầu'}: {stats.odoFirstMil} → {isEn ? 'End' : 'Cuối'}: {stats.odoLastMil} km)
+                            </span>
+                        ) : null}
                     </div>
                 </div>
 

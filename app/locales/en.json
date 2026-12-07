@@ -916,7 +916,11 @@
         },
         "result": {
             "label": "Result",
-            "totalDistance": "Total distance traveled:",
+            "totalDistance": "Distance (GPS):",
+            "totalDistanceTooltip": "Calculated from GPS coordinates along the route (stationary drift filtered).",
+            "odoDistance": "Distance (Odometer):",
+            "odoDistanceTooltipPrefix": "Calculated from the vehicle odometer (ODO) in the selected time range.",
+            "odoNoData": "No odometer (ODO) data in this route.",
             "unitKm": "km"
         },
         "common": {

@@ -8,6 +8,7 @@ import {
     safeTimeMs,
     distanceMeters,
 } from '../../util/cruiseUtils';
+import { summarizeRouteOdo } from '../util/cruiseOdo';
 
 export function useCruiseTimeline(rawRouteData, totalKm) {
     const routeTimeline = useMemo(() => {
@@ -141,11 +142,16 @@ export function useCruiseTimeline(rawRouteData, totalKm) {
         };
     }, [rawRouteData]);
 
+    const odoSummary = useMemo(() => summarizeRouteOdo(rawRouteData), [rawRouteData]);
+
     const stats = useMemo(() => {
         const totalStopSec = segments.stop.reduce((s, e) => s + (e.durationSec || 0), 0);
         const totalParkSec = segments.park.reduce((s, e) => s + (e.durationSec || 0), 0);
         return {
             totalDistanceKm: totalKm,
+            odoDistanceKm: odoSummary.distanceKm,
+            odoFirstMil: odoSummary.firstMil,
+            odoLastMil: odoSummary.lastMil,
             stopCount: segments.stop.length,
             parkCount: segments.park.length,
             totalStopSec,
@@ -154,7 +160,7 @@ export function useCruiseTimeline(rawRouteData, totalKm) {
             maxSpeedTime: segments.maxSpeed?.point?.dateTime ?? '',
             maxSpeedRawIndex: segments.maxSpeed?.idx ?? 0,
         };
-    }, [segments, totalKm]);
+    }, [segments, totalKm, odoSummary]);
 
     return {
         routeTimeline,

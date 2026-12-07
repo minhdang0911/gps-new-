@@ -26,6 +26,7 @@ export default function CruiseExportButton({
     isEn,
     disabled,
     rawRouteData,
+    stats,
     device,
     startText,
     endText,
@@ -51,6 +52,7 @@ export default function CruiseExportButton({
                     startText,
                     endText,
                     rawRouteData,
+                    stats,
                     distanceMetersFn,
                     maxExportRecords,
                 };

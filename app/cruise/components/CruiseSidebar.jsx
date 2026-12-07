@@ -1,12 +1,13 @@
 'use client';
 
-import React, { memo } from 'react';
+import React, { memo, useMemo } from 'react';
 import { Select, Tooltip, Switch } from 'antd';
-import { CaretRightOutlined, PauseOutlined, BorderOutlined, LoadingOutlined } from '@ant-design/icons';
+import { CaretRightOutlined, PauseOutlined, BorderOutlined, LoadingOutlined, QuestionCircleOutlined } from '@ant-design/icons';
 import { FixedSizeList as VirtualList } from 'react-window';
 import CruiseExportButton from '../../components/CruiseExportButton';
 import { formatDateFromDevice } from '../../util/FormatDate';
 import { distanceMeters, formatDuration } from '../../util/cruiseUtils';
+import { summarizeRouteOdo } from '../util/cruiseOdo';
 import { matchVehicleSearch } from '../../lib/search/canonicalVehicleSearch';
 
 const VLIST_HEIGHT = 460;
@@ -43,6 +44,17 @@ export default function CruiseSidebar({
     playbackRate, setPlaybackRate, sliderValue, handleSliderChange,
     commitSlider, vlistRef, handlePointClickRaw,
 }) {
+    const odoSummary = useMemo(() => summarizeRouteOdo(rawRouteData), [rawRouteData]);
+    const odoDistanceKm = odoSummary.distanceKm;
+    const odoDetail = odoSummary.validCount > 0
+        ? (isEn
+            ? `First (#${odoSummary.firstIndex + 1}): ${odoSummary.firstMil} km • Last (#${odoSummary.lastIndex + 1}): ${odoSummary.lastMil} km (${odoSummary.validCount}/${odoSummary.totalCount} pts)`
+            : `Đầu (#${odoSummary.firstIndex + 1}): ${odoSummary.firstMil} km • Cuối (#${odoSummary.lastIndex + 1}): ${odoSummary.lastMil} km (${odoSummary.validCount}/${odoSummary.totalCount} điểm)`)
+        : '';
+    const odoTooltip = odoDetail
+        ? `${t.result.odoDistanceTooltipPrefix || ''} ${odoDetail}`.trim()
+        : (t.result.odoNoData || (isEn ? 'No odometer data' : 'Không có dữ liệu đồng hồ xe'));
+
     return (
         <aside className="iky-cruise__left">
             <div className="iky-cruise__left-card">
@@ -130,8 +142,27 @@ export default function CruiseSidebar({
                         </div>
 
                         <div className="iky-cruise__distance">
-                            <span>{t.result.totalDistance}</span>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                {t.result.totalDistance}
+                                <Tooltip title={t.result.totalDistanceTooltip}>
+                                    <QuestionCircleOutlined style={{ fontSize: 12, opacity: 0.65, cursor: 'help' }} />
+                                </Tooltip>
+                            </span>
                             <span>{totalKm.toFixed(3)} {t.result.unitKm || 'km'}</span>
+                        </div>
+
+                        <div className="iky-cruise__distance">
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                {t.result.odoDistance || (isEn ? 'Distance (Odometer):' : 'Quãng đường (Đồng hồ xe):')}
+                                <Tooltip title={odoTooltip}>
+                                    <QuestionCircleOutlined style={{ fontSize: 12, opacity: 0.65, cursor: 'help' }} />
+                                </Tooltip>
+                            </span>
+                            <span>
+                                {odoDistanceKm === null
+                                    ? `-- ${t.result.unitKm || 'km'}`
+                                    : `${odoDistanceKm.toFixed(3)} ${t.result.unitKm || 'km'}`}
+                            </span>
                         </div>
 
                         <div className="iky-cruise__controls">

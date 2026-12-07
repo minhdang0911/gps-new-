@@ -38,10 +38,13 @@ export const distanceMeters = (a, b) => {
 
 export const calcTotalDistanceKm = (points) => {
     if (!points || points.length < 2) return 0;
+    const cleaned = cleanGpsNoisePoints(points);
+    if (cleaned.length < 2) return 0;
+
     let totalM = 0;
-    for (let i = 1; i < points.length; i++) {
-        const a = points[i - 1];
-        const b = points[i];
+    for (let i = 1; i < cleaned.length; i++) {
+        const a = cleaned[i - 1];
+        const b = cleaned[i];
         if (typeof a?.lat !== 'number' || typeof a?.lon !== 'number') continue;
         if (typeof b?.lat !== 'number' || typeof b?.lon !== 'number') continue;
 
@@ -209,21 +212,27 @@ const removeGpsJumps = (pts, maxJumpM = 60) => {
     return out;
 };
 
-export const buildMapSample = (rawPoints, maxPoints = VISUAL_MAX_POINTS_ON_MAP, minDistM = MAP_MIN_SAMPLE_DIST_M) => {
-    if (!rawPoints || rawPoints.length === 0) return { indices: [], points: [] };
-    const isValid = (p) => p && typeof p.lat === 'number' && typeof p.lon === 'number';
-
-    // Step 0a: Lo\u1ea1i GPS outlier "nh\u1ea3y xa r\u1ed3i v\u1ec1" (t\u1ea1o \u0111\u01b0\u1eddng xuy\u00ean s\u00f4ng)
-    // Ch\u1ea1y 3 pass \u0111\u1ec3 lo\u1ea1i chu\u1ed7i outlier li\u00ean ti\u1ebfp
+/**
+ * Clean GPS multipath jumps and stationary GPS drift clusters so both map sampling
+ * and total distance exclude phantom mileage while the vehicle is parked.
+ */
+const cleanGpsNoisePoints = (rawPoints) => {
+    if (!rawPoints || rawPoints.length === 0) return [];
     let stage = rawPoints.slice();
     for (let pass = 0; pass < 3; pass++) {
         const before = stage.length;
         stage = removeGpsJumps(stage, 45);
         if (stage.length === before) break;
     }
+    const { filtered } = filterStationaryNoise(stage, 30);
+    return filtered;
+};
 
-    // Step 0b: L\u1ecdc starburst \u0111\u1ee9ng y\u00ean (GPS drift cluster)
-    const { filtered: noisyArr } = filterStationaryNoise(stage, 30);
+export const buildMapSample = (rawPoints, maxPoints = VISUAL_MAX_POINTS_ON_MAP, minDistM = MAP_MIN_SAMPLE_DIST_M) => {
+    if (!rawPoints || rawPoints.length === 0) return { indices: [], points: [] };
+    const isValid = (p) => p && typeof p.lat === 'number' && typeof p.lon === 'number';
+
+    const noisyArr = cleanGpsNoisePoints(rawPoints);
 
     // Step 1: Down-sample theo kho\u1ea3ng c\u00e1ch minDistM
     const downsampled = [];
