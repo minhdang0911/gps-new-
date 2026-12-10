@@ -4,13 +4,7 @@
  */
 
 import { createClusterSvg } from './MapClusterIcons';
-
-const isOnlineCruise = (cruise) => {
-    if (!cruise) return false;
-    const updated = cruise.updatedAt || cruise.createdAt;
-    if (!updated) return false;
-    return Date.now() - new Date(updated).getTime() < 24 * 60 * 60 * 1000;
-};
+import { isOnlineCruise } from '../util/overviewMapHelpers';
 
 /**
  * Thuật toán dãn cách thông minh chống đè chùm các cụm tỉnh thành ở gần nhau

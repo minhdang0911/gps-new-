@@ -1,7 +1,6 @@
 /**
  * @file VietnamMapDrillDown.jsx
  * @description Component bản đồ phân cấp hành chính 3 tầng (Cả nước -> Tỉnh -> Quận -> Xe).
- * Tích hợp IKY-SpatialCore Engine cho tốc độ phản hồi < 1ms, zero-jank.
  */
 
 'use client';
@@ -13,12 +12,9 @@ import { useSpatialDistrict } from '../lib/spatial/useSpatialDistrict';
 import DevicePopup from './components/DevicePopup';
 import MapLegend from './components/MapLegend';
 import ZoneStatsPanel from './components/ZoneStatsPanel';
-import { MapBreadcrumb, ZoomControl, ResetViewBtn } from './components/MapControls';
-import {
-    drawProvinceClusters,
-    drawDistrictClusters,
-    drawIndividualDevicePins,
-} from './components/MapPinDrawer';
+import { MapBreadcrumb, ZoomControl, ResetViewBtn, FitViewBtn } from './components/MapControls';
+import { drawProvinceClusters, drawDistrictClusters, drawIndividualDevicePins } from './components/MapPinDrawer';
+import { buildDeviceZoneRows, buildZoneStats, collectDeviceCoords, fitBoundsAvoidingPanel } from './util/overviewMapHelpers';
 
 export default function VietnamMapDrillDown({
     devices = [],
@@ -28,6 +24,7 @@ export default function VietnamMapDrillDown({
     forceAllDevices = false,
     highlightDevice = null,
     onDrillChange = null,
+    isEn = false,
 }) {
     const mapContainerRef = useRef(null);
     const [level, setLevel] = useState('province');
@@ -44,83 +41,84 @@ export default function VietnamMapDrillDown({
     const [popupDevice, setPopupDevice] = useState(null);
     const [popupCruise, setPopupCruise] = useState(null);
 
-    // Gom nhóm xe theo quận huyện (Level 1) dùng IKY-SpatialCore
+    const provinceDevices = useMemo(
+        () => (selectedProvince ? (provinceGroups[selectedProvince.id]?.items?.map((x) => x.device) || []) : []),
+        [selectedProvince, provinceGroups]
+    );
+
     const districtGroups = useMemo(() => {
         if (!selectedProvince || !devices.length) return {};
-        const provDevices = provinceGroups[selectedProvince.id]?.items?.map((x) => x.device) || [];
-        return groupProvinceVehicles(provDevices, cruiseByImei, selectedProvince.id);
-    }, [selectedProvince, provinceGroups, devices, cruiseByImei, groupProvinceVehicles]);
+        return groupProvinceVehicles(provinceDevices, cruiseByImei, selectedProvince.id);
+    }, [selectedProvince, provinceDevices, devices.length, cruiseByImei, groupProvinceVehicles]);
 
-    // Các xe trong quận được chọn (Level 2)
     const activeDistrictDevices = useMemo(() => {
         if (!selectedDistrict || !selectedProvince) return [];
-        const districtKey = String(
-            selectedDistrict.id || selectedDistrict.properties?.ma_huyen || ''
-        );
+        const districtKey = String(selectedDistrict.id || selectedDistrict.properties?.ma_huyen || '');
         const group = districtGroups[districtKey];
         return group && Array.isArray(group.items) ? group.items.map((x) => x.device) : [];
     }, [selectedDistrict, selectedProvince, districtGroups]);
 
-    // Báo ra ngoài component cha khi drill thay đổi
     useEffect(() => {
         if (!onDrillChange) return;
         if (level === 'province') onDrillChange(null);
-        else if (level === 'district') onDrillChange(provinceGroups[selectedProvince?.id]?.items?.map((x) => x.device) || []);
+        else if (level === 'district') onDrillChange(provinceDevices);
         else if (level === 'device') onDrillChange(activeDistrictDevices);
-    }, [level, selectedProvince, selectedDistrict, onDrillChange, provinceGroups, activeDistrictDevices]);
+    }, [level, onDrillChange, provinceDevices, activeDistrictDevices]);
 
-    // Helper căn chỉnh góc nhìn tập trung sâu vào khu vực tỉnh & cụm quận
+    const focusDeviceOnMap = useCallback((device, cruise = null) => {
+        if (!device) return;
+        const targetCruise = cruise || cruiseByImei?.[device.imei] || null;
+        showTileLayer();
+        setPopupDevice(device);
+        setPopupCruise(targetCruise);
+        const lat = Number(targetCruise?.lat);
+        const lon = Number(targetCruise?.lon);
+        if (leafletMap && Number.isFinite(lat) && Number.isFinite(lon)) {
+            fitBoundsAvoidingPanel(leafletMap, [[lat, lon]], { isMobile, singleZoom: 16 });
+        }
+    }, [cruiseByImei, showTileLayer, leafletMap, isMobile]);
+
     const focusProvinceView = useCallback((prov, clusterBounds = null) => {
         if (!leafletMap || !prov) return;
         focusProvince?.(prov);
         lastFittedProvinceIdRef.current = prov.id;
-        const padLeft = isMobile ? 20 : 280;
-
-        if (clusterBounds && clusterBounds.length > 1) {
-            try {
-                leafletMap.fitBounds(clusterBounds, {
-                    paddingTopLeft: [padLeft, 40],
-                    paddingBottomRight: [40, 40],
-                    maxZoom: 13,
-                    animate: true,
-                });
-                return;
-            } catch (_) {}
-        }
-        if (clusterBounds && clusterBounds.length === 1) {
-            leafletMap.setView(clusterBounds[0], 12.5, { animate: true });
+        const provItems = provinceGroups[prov.id]?.items?.map((x) => x.device) || [];
+        const deviceCoords = collectDeviceCoords(provItems, cruiseByImei);
+        if (fitBoundsAvoidingPanel(leafletMap, deviceCoords.length ? deviceCoords : clusterBounds, { isMobile, maxZoom: 13.5, singleZoom: 15 })) {
             return;
         }
-
-        const lat = parseFloat(prov.latitude), lon = parseFloat(prov.longitude);
+        const lat = parseFloat(prov.latitude);
+        const lon = parseFloat(prov.longitude);
         if (!isNaN(lat) && !isNaN(lon)) leafletMap.setView([lat, lon], 11.5, { animate: true });
-    }, [leafletMap, focusProvince, isMobile]);
+    }, [leafletMap, focusProvince, provinceGroups, cruiseByImei, isMobile]);
 
-    // Handler chọn Tỉnh: Focus ngay lập tức vào tỉnh đã chọn (zoom 11.5)
-    const handleSelectProvince = useCallback((province, coords) => {
+    const handleSelectProvince = useCallback((province) => {
         setSelectedProvince(province);
         setSelectedDistrict(null);
         setPopupDevice(null);
         showTileLayer();
         initSpatialIndex();
         setLevel('district');
-        const lat = parseFloat(coords?.[0] || province?.latitude);
-        const lon = parseFloat(coords?.[1] || province?.longitude);
         focusProvinceView(province);
-        if (!isNaN(lat) && !isNaN(lon) && leafletMap) {
-            leafletMap.setView([lat, lon], 11.5, { animate: true });
-        }
-    }, [showTileLayer, initSpatialIndex, focusProvinceView, leafletMap]);
+    }, [showTileLayer, initSpatialIndex, focusProvinceView]);
 
-    // Handler chọn Quận: Focus sâu vào quận chi tiết (zoom 13.5)
-    const handleSelectDistrict = useCallback((district, [lat, lon]) => {
+    const handleSelectDistrict = useCallback((district, fallbackCoords, groupDevices = null) => {
         setSelectedDistrict(district);
-        setPopupDevice(null);
-        leafletMap?.setView([lat, lon], 13.5, { animate: true });
         setLevel('device');
-    }, [leafletMap]);
+        showTileLayer();
+        const key = String(district?.id || district?.properties?.ma_huyen || '');
+        const items = groupDevices || districtGroups[key]?.items?.map((x) => x.device) || [];
+        const coords = collectDeviceCoords(items, cruiseByImei);
+        const targets = coords.length ? coords : (fallbackCoords ? [fallbackCoords] : []);
+        fitBoundsAvoidingPanel(leafletMap, targets, { isMobile, maxZoom: 15.5, singleZoom: 16 });
+        if (items.length === 1) {
+            setPopupDevice(items[0]);
+            setPopupCruise(cruiseByImei[items[0].imei] || null);
+        } else {
+            setPopupDevice(null);
+        }
+    }, [districtGroups, cruiseByImei, leafletMap, isMobile, showTileLayer]);
 
-    // Quay lại xem toàn tỉnh từ level xe
     const handleBackToProvince = useCallback(() => {
         setLevel('district');
         setSelectedDistrict(null);
@@ -128,7 +126,6 @@ export default function VietnamMapDrillDown({
         focusProvinceView(selectedProvince);
     }, [selectedProvince, focusProvinceView]);
 
-    // Về toàn quốc
     const handleGoRoot = useCallback(() => {
         lastFittedProvinceIdRef.current = null;
         setLevel('province');
@@ -139,28 +136,47 @@ export default function VietnamMapDrillDown({
         fitToVietnam();
     }, [hideTileLayer, fitToVietnam]);
 
-    // Vẽ markers theo từng level và tự động fitBounds tập trung góc nhìn (focus)
+    const visibleDevicesForFit = useMemo(() => {
+        if (forceAllDevices) return devices;
+        if (level === 'device') return activeDistrictDevices;
+        if (level === 'district') return provinceDevices;
+        return devices;
+    }, [forceAllDevices, level, devices, activeDistrictDevices, provinceDevices]);
+
+    const handleFitVisible = useCallback(() => {
+        if (!leafletMap) return;
+        if (level === 'province' && !forceAllDevices) {
+            fitToVietnam();
+            return;
+        }
+        const coords = collectDeviceCoords(visibleDevicesForFit, cruiseByImei);
+        if (coords.length > 0) {
+            showTileLayer();
+            fitBoundsAvoidingPanel(leafletMap, coords, { isMobile, maxZoom: 15.5, singleZoom: 15.5 });
+        }
+    }, [leafletMap, level, forceAllDevices, visibleDevicesForFit, cruiseByImei, isMobile, fitToVietnam, showTileLayer]);
+
+    const handlePinSelect = useCallback((d, c) => { setPopupDevice(d); setPopupCruise(c); }, []);
+
     useEffect(() => {
         if (!L || !markersLayer) return;
+        let rafId = 0;
         if (forceAllDevices) {
             wasForceAllRef.current = true;
             showTileLayer();
-            const bounds = drawIndividualDevicePins(L, markersLayer, devices, cruiseByImei, (d, c) => {
-                setPopupDevice(d); setPopupCruise(c);
-            });
-            setPopupDevice(devices.length === 1 ? devices[0] : null);
-            setPopupCruise(devices.length === 1 ? (cruiseByImei[devices[0].imei] || null) : null);
-            if (bounds.length === 1 && leafletMap) {
-                try { leafletMap.setView(bounds[0], 15, { animate: true }); } catch {}
-            } else if (bounds.length > 1 && leafletMap) {
-                try { leafletMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 16, animate: true }); } catch {}
+            const bounds = drawIndividualDevicePins(L, markersLayer, devices, cruiseByImei, handlePinSelect);
+            if (!highlightDevice) {
+                fitBoundsAvoidingPanel(leafletMap, bounds, { isMobile, maxZoom: 15.5, singleZoom: 15.5 });
+                rafId = requestAnimationFrame(() => {
+                    setPopupDevice(devices.length === 1 ? devices[0] : null);
+                    setPopupCruise(devices.length === 1 ? (cruiseByImei[devices[0].imei] || null) : null);
+                });
             }
-            return;
+            return () => { if (rafId) cancelAnimationFrame(rafId); };
         }
         if (wasForceAllRef.current) {
             wasForceAllRef.current = false;
-            setPopupDevice(null);
-            setPopupCruise(null);
+            rafId = requestAnimationFrame(() => { setPopupDevice(null); setPopupCruise(null); });
             if (level === 'province') { hideTileLayer(); fitToVietnam(); }
         }
         if (level === 'province') drawProvinceClusters(L, markersLayer, provinceGroups, handleSelectProvince);
@@ -168,82 +184,62 @@ export default function VietnamMapDrillDown({
             const bounds = drawDistrictClusters(L, markersLayer, districtGroups, handleSelectDistrict);
             if (selectedProvince && lastFittedProvinceIdRef.current !== selectedProvince.id) focusProvinceView(selectedProvince, bounds);
         } else if (level === 'device') {
-            drawIndividualDevicePins(L, markersLayer, activeDistrictDevices, cruiseByImei, (d, c) => {
-                setPopupDevice(d); setPopupCruise(c);
-            });
+            drawIndividualDevicePins(L, markersLayer, activeDistrictDevices, cruiseByImei, handlePinSelect);
         }
-    }, [L, markersLayer, level, selectedProvince, provinceGroups, districtGroups, activeDistrictDevices, forceAllDevices, devices, cruiseByImei, handleSelectProvince, handleSelectDistrict, showTileLayer, hideTileLayer, fitToVietnam, leafletMap, focusProvinceView]);
+        return () => { if (rafId) cancelAnimationFrame(rafId); };
+    }, [L, markersLayer, level, selectedProvince, provinceGroups, districtGroups, activeDistrictDevices, forceAllDevices, devices, cruiseByImei, handlePinSelect, handleSelectProvince, handleSelectDistrict, showTileLayer, hideTileLayer, fitToVietnam, leafletMap, focusProvinceView, isMobile, highlightDevice]);
 
-    // Xử lý Highlight Device từ ô tìm kiếm
     useEffect(() => {
         if (!highlightDevice || !L || !leafletMap) return;
-        const cruise = cruiseByImei[highlightDevice.imei];
-        if (cruise?.lat && cruise?.lon) {
-            leafletMap.setView([cruise.lat, cruise.lon], 16, { animate: true });
-            showTileLayer();
-        }
-        setPopupDevice(highlightDevice);
-        setPopupCruise(cruise || null);
-    }, [highlightDevice, L, leafletMap, cruiseByImei, showTileLayer]);
+        const timer = setTimeout(() => focusDeviceOnMap(highlightDevice), 60);
+        return () => clearTimeout(timer);
+    }, [highlightDevice, L, leafletMap, focusDeviceOnMap]);
 
-    // Dữ liệu bảng thống kê vùng
-    const zoneStats = useMemo(() => {
-        const isProv = level === 'province';
-        const entries = Object.values(isProv ? provinceGroups : districtGroups);
-        return entries.map((entry) => ({
-            id: isProv ? entry.province.id : (entry.district.id || entry.district.properties?.ma_huyen),
-            name: isProv ? entry.province.full_name : (entry.district.name || entry.district.properties?.ten_huyen || 'Quận'),
-            total: entry.items.length,
-            online: entry.items.filter((i) => i.cruise?.acc !== 1).length,
-            offline: entry.items.filter((i) => i.cruise?.acc === 1).length,
-        }));
-    }, [level, provinceGroups, districtGroups]);
+    const zoneStats = useMemo(
+        () => buildZoneStats(level === 'province' ? provinceGroups : districtGroups, level === 'province'),
+        [level, provinceGroups, districtGroups]
+    );
+
+    const panelDeviceRows = useMemo(() => {
+        if (!forceAllDevices && level === 'province' && devices.length > 50) return [];
+        const src = forceAllDevices ? devices : (level === 'device' ? activeDistrictDevices : provinceDevices);
+        return buildDeviceZoneRows(src, cruiseByImei);
+    }, [forceAllDevices, level, devices, activeDistrictDevices, provinceDevices, cruiseByImei]);
+
+    const handleZoneClick = useCallback((z) => {
+        if (level === 'province') {
+            const prov = provinces.find((p) => p.id === z.id);
+            if (prov) handleSelectProvince(prov);
+            return;
+        }
+        if (level !== 'district') return;
+        const group = districtGroups[z.groupKey] || districtGroups[z.id];
+        const dist = group?.districtInfo || group?.district;
+        const items = group?.items?.map((x) => x.device) || [];
+        if (!dist && !items.length) return;
+        const lat = dist?.centroid?.latitude ?? group?.items?.[0]?.cruise?.lat;
+        const lon = dist?.centroid?.longitude ?? group?.items?.[0]?.cruise?.lon;
+        handleSelectDistrict(dist || { id: z.id, name: z.name }, lat != null && lon != null ? [lat, lon] : null, items);
+    }, [level, provinces, districtGroups, handleSelectProvince, handleSelectDistrict]);
 
     return (
         <div style={{ position: 'relative', width: '100%', height: fullscreen ? '100%' : height, overflow: 'hidden' }}>
             <div ref={mapContainerRef} style={{ width: '100%', height: '100%' }} />
-
-            <MapBreadcrumb
-                province={selectedProvince}
-                district={selectedDistrict}
-                onClickRoot={handleGoRoot}
-                onClickProvince={handleBackToProvince}
-            />
-
+            <MapBreadcrumb province={selectedProvince} district={selectedDistrict} onClickRoot={handleGoRoot} onClickProvince={handleBackToProvince} />
             <ZoomControl mapRef={{ current: leafletMap }} />
-            <ResetViewBtn onClick={handleGoRoot} />
+            <ResetViewBtn onClick={handleGoRoot} isEn={isEn} />
+            <FitViewBtn onClick={handleFitVisible} disabled={visibleDevicesForFit.length === 0} isEn={isEn} />
             <MapLegend level={level} isMobile={isMobile} />
 
             <ZoneStatsPanel
-                zones={zoneStats} level={level}
-                provinceName={selectedProvince?.full_name}
-                selectedId={selectedDistrict?.id}
-                onClickZone={(z) => {
-                    if (level === 'province') {
-                        const prov = provinces.find((p) => p.id === z.id);
-                        if (prov) handleSelectProvince(prov, [parseFloat(prov.latitude), parseFloat(prov.longitude)]);
-                    } else if (level === 'district') {
-                        const group = districtGroups[z.id];
-                        const dist = group?.districtInfo || group?.district;
-                        if (dist && group?.items?.length) {
-                            let lat = dist.centroid?.latitude ?? group.items[0]?.cruise?.lat;
-                            let lon = dist.centroid?.longitude ?? group.items[0]?.cruise?.lon;
-                            if (lat != null && lon != null) handleSelectDistrict(dist, [lat, lon]);
-                        }
-                    }
-                }}
-                onGoRoot={handleGoRoot}
-                onGoProvince={handleBackToProvince}
-                isMobile={isMobile}
+                zones={zoneStats} deviceRows={panelDeviceRows} level={level}
+                provinceName={selectedProvince?.full_name} selectedId={selectedDistrict?.id} selectedDeviceImei={popupDevice?.imei}
+                preferDevices={forceAllDevices && panelDeviceRows.length > 0 && panelDeviceRows.length <= 50}
+                onClickZone={handleZoneClick} onClickDevice={(row) => focusDeviceOnMap(row.device, row.cruise)}
+                onGoRoot={handleGoRoot} onGoProvince={handleBackToProvince} isMobile={isMobile} isEn={isEn}
             />
 
-            {popupDevice && (
-                <DevicePopup
-                    device={popupDevice}
-                    cruise={popupCruise}
-                    onClose={() => { setPopupDevice(null); setPopupCruise(null); }}
-                />
-            )}
+            {popupDevice && <DevicePopup device={popupDevice} cruise={popupCruise} isEn={isEn} onClose={() => { setPopupDevice(null); setPopupCruise(null); }} />}
         </div>
     );
 }

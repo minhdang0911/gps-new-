@@ -6,7 +6,6 @@ import ExcelDropdown from './ExcelDropdown';
 import RegionFilterPanel from './RegionFilterPanel';
 import {
     FleetExpiringIcon,
-    IconExcelCustom,
     IconRefreshCustom,
 } from '../OverviewIcons';
 
@@ -19,6 +18,7 @@ export default function OverviewHeaderActions({
     devices,
     cruiseByImei,
     setRegionFilter,
+    regionResetKey = 0,
     loading,
     refreshing,
     trackedExpCount,
@@ -43,6 +43,7 @@ export default function OverviewHeaderActions({
                 />
             )}
             <RegionFilterPanel
+                key={regionResetKey}
                 provinces={provinces}
                 devices={devices}
                 cruiseByImei={cruiseByImei}
@@ -74,41 +75,12 @@ export default function OverviewHeaderActions({
                     </span>
                 )}
             </button>
-            <button
-                type="button"
-                className="ov-refresh-btn"
-                onClick={() => onExport('soon')}
-                disabled={loading || devices.length === 0 || expSummary.soonCount === 0}
-                style={{ color: '#b45309', borderColor: '#fde68a', background: '#fffbeb' }}
-            >
-                <IconExcelCustom />
-                <span>{t('Xuất TB sắp hết hạn', 'Export Expiring')}</span>
-                {!loading && expSummary.soonCount > 0 && (
-                    <span style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', borderRadius: 10, padding: '0 6px', fontSize: 11, fontWeight: 700 }}>
-                        {expSummary.soonCount}
-                    </span>
-                )}
-            </button>
-            <button
-                type="button"
-                className="ov-refresh-btn"
-                onClick={() => onExport('expired')}
-                disabled={loading || devices.length === 0 || expSummary.expiredCount === 0}
-                style={{ color: '#dc2626', borderColor: '#fecaca', background: '#fff5f5' }}
-            >
-                <IconExcelCustom />
-                <span>{t('Xuất TB hết hạn', 'Export Expired')}</span>
-                {!loading && expSummary.expiredCount > 0 && (
-                    <span style={{ background: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca', borderRadius: 10, padding: '0 6px', fontSize: 11, fontWeight: 700 }}>
-                        {expSummary.expiredCount}
-                    </span>
-                )}
-            </button>
             <ExcelDropdown
                 onExport={onExport}
                 disabled={loading || devices.length === 0}
                 regionActive={Boolean(regionFilter)}
                 regionCount={regionFilteredDevices.length}
+                expSummary={expSummary}
                 isEn={isEn}
             />
             <button className="ov-refresh-btn" onClick={onRefresh} disabled={refreshing || loading}>

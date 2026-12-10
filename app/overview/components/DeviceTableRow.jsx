@@ -6,13 +6,8 @@
 'use client';
 
 import React from 'react';
-
-const isOnlineCruise = (cruise) => {
-    if (!cruise) return false;
-    const updated = cruise.updatedAt || cruise.createdAt;
-    if (!updated) return false;
-    return Date.now() - new Date(updated).getTime() < 24 * 60 * 60 * 1000;
-};
+import { MapPin } from 'lucide-react';
+import { isOnlineCruise } from '../util/overviewMapHelpers';
 
 const formatUpdated = (cruise) => {
     if (!cruise) return '—';
@@ -32,10 +27,11 @@ const formatExp = (dateExp) => {
     return <span style={{ color: '#16a34a' }}>{str}</span>;
 };
 
-export default function DeviceTableRow({ device: d, cruise, index: i, onlineMap, isEn }) {
+export default function DeviceTableRow({ device: d, cruise, index: i, onlineMap, isEn, onLocateOnMap }) {
     const t = (vi, en) => (isEn ? en : vi);
     const online = onlineMap ? Boolean(onlineMap.get(d.imei)) : isOnlineCruise(cruise);
     const moving = online && cruise?.acc === 0;
+    const hasCoords = Number.isFinite(Number(cruise?.lat)) && Number.isFinite(Number(cruise?.lon));
 
     return (
         <tr
@@ -78,6 +74,23 @@ export default function DeviceTableRow({ device: d, cruise, index: i, onlineMap,
                 {formatExp(d.date_exp)}
             </td>
             <td style={{ padding: '8px 12px', borderBottom: '1px solid #f1f5f9', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                {onLocateOnMap && (
+                    <button
+                        type="button"
+                        disabled={!hasCoords}
+                        onClick={() => onLocateOnMap(d)}
+                        title={hasCoords ? t('Định vị trên bản đồ', 'Locate on map') : t('Chưa có tọa độ GPS', 'No GPS coordinates')}
+                        style={{
+                            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                            width: 28, height: 28, borderRadius: 7, background: hasCoords ? '#f0fdfa' : '#f8fafc',
+                            border: `1px solid ${hasCoords ? '#99f6e4' : '#e2e8f0'}`,
+                            color: hasCoords ? '#0f766e' : '#cbd5e1',
+                            cursor: hasCoords ? 'pointer' : 'not-allowed', marginRight: 5, verticalAlign: 'middle',
+                        }}
+                    >
+                        <MapPin size={13} />
+                    </button>
+                )}
                 <a
                     href={`/cruise?imei=${encodeURIComponent(d.imei || '')}`}
                     title={t('Xem hành trình', 'View Route')}

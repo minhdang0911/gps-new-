@@ -15,8 +15,9 @@ import {
 import { getCachedDevices, setCachedDevices, subscribeDevicesSync } from '../../util/deviceCache';
 import api from '../../lib/api/axios';
 import { useAuthStore } from '../../stores/authStore';
-import { findNearest } from '../../util/geo';
-import { findDistrictForPoint } from '../../util/geoDistrict';
+import { getCachedSpatialIndexSync } from '../../lib/spatial/spatialLoader';
+import { loadDistrictGeoJson } from '../../util/geoDistrict';
+import { filterDevicesByRegion } from '../util/overviewRegionFilter';
 import { exportOverviewExcel } from '../useOverviewExcel';
 import { getExpirationStatus, matchesPeriodKey, summarizeExpirations, toLocalDateKey } from '../util/expirationStats';
 import { loadOverviewIdbCache, saveOverviewIdbCache } from '../util/overviewIdbCache';
@@ -58,6 +59,7 @@ export function useOverviewData() {
     const [drillDevices, setDrillDevices] = useState(null);
     const [highlightDevice, setHighlightDevice] = useState(null);
     const [viewMode, setViewMode] = useState('map');
+    const [spatialReady, setSpatialReady] = useState(() => Boolean(getCachedSpatialIndexSync()));
     const hasLiveFetchRef = useRef(false);
 
     const pathname = usePathname();
@@ -160,7 +162,14 @@ export function useOverviewData() {
 
         const unsubSync = subscribeDevicesSync(() => fetchAll(true, false));
         const id = setInterval(() => fetchAll(true, true), OVERVIEW_AUTO_REFRESH_MS);
+        let active = true;
+        if (!getCachedSpatialIndexSync()) {
+            loadDistrictGeoJson().then((idx) => {
+                if (active && idx) setSpatialReady(true);
+            }).catch(() => {});
+        }
         return () => {
+            active = false;
             clearInterval(id);
             unsubSync();
         };
@@ -252,29 +261,10 @@ export function useOverviewData() {
         return filteredByMap.filter((d) => d.distributor_id?._id === distributorFilter);
     }, [filteredByMap, distributorFilter]);
 
-    const regionFilteredDevices = useMemo(() => {
-        if (!regionFilter || !regionFilter.checkedProvs.size || !provinces.length) return filteredByDistributor;
-        return filteredByDistributor.filter((d) => {
-            const cruise = cruiseByImei[d.imei];
-            if (!cruise?.lat || !cruise?.lon) return false;
-            const res = findDistrictForPoint(cruise.lat, cruise.lon);
-            let provId = res?.feature?.properties?.ma_tinh ? String(res.feature.properties.ma_tinh) : null;
-            let provFullName = null;
-            if (!provId) {
-                const nearest = findNearest(cruise.lat, cruise.lon, provinces);
-                if (nearest) { provId = nearest.id; provFullName = nearest.full_name; }
-            } else {
-                provFullName = provinces.find((x) => String(x.id) === provId)?.full_name;
-            }
-            if (!provId || !regionFilter.checkedProvs.has(provId)) return false;
-            const selectedDists = regionFilter.checkedDists?.[provId];
-            if (!selectedDists || selectedDists.size === 0) return true;
-            const distList = regionFilter.districtCache?.[provId];
-            if (!distList?.length) return true;
-            const distRes = findDistrictForPoint(cruise.lat, cruise.lon, { districtList: distList, provinceId: provId, provinceName: provFullName });
-            return Boolean(distRes?.id && selectedDists.has(distRes.id));
-        });
-    }, [filteredByDistributor, regionFilter, provinces, cruiseByImei]);
+    const regionFilteredDevices = useMemo(
+        () => filterDevicesByRegion(filteredByDistributor, regionFilter, provinces, cruiseByImei),
+        [filteredByDistributor, regionFilter, provinces, cruiseByImei, spatialReady]
+    );
 
     const displayDevices = regionFilter?.checkedProvs?.size ? regionFilteredDevices : filteredByDistributor;
     const statDevices = drillDevices ?? displayDevices;
@@ -282,6 +272,10 @@ export function useOverviewData() {
     const displayTotal = statDevices.length;
     const displayOnline = useMemo(() => statDevices.filter((d) => onlineMap.get(d.imei)).length, [statDevices, onlineMap]);
     const displayOffline = displayTotal - displayOnline;
+    const systemOnlineCount = useMemo(
+        () => devicesWithExp.filter((d) => onlineMap.get(d.imei)).length,
+        [devicesWithExp, onlineMap]
+    );
     const expSummary = useMemo(() => summarizeExpirations(statDevices), [statDevices]);
     const totalTrackedExp = useMemo(() => devicesWithExp.filter((d) => Boolean(d?.date_exp)).length, [devicesWithExp]);
     const displayExpiring = expSummary.expiredCount + expSummary.soonCount;
@@ -337,6 +331,6 @@ export function useOverviewData() {
         setHighlightDevice, viewMode, setViewMode, isAdmin, isEn, onlineMap,
         distributorOptions, distributorStats, filteredDevices: filteredByDistributor,
         regionFilteredDevices, displayDevices, statDevices, displayTotal, displayOnline,
-        displayOffline, displayExpiring, expSummary, totalTrackedExp, totalDevices, toggleFullscreen, fetchAll, handleExport,
+        displayOffline, systemOnlineCount, displayExpiring, expSummary, totalTrackedExp, totalDevices, toggleFullscreen, fetchAll, handleExport,
     };
 }

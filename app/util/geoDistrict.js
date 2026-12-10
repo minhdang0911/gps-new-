@@ -42,14 +42,16 @@ export const getDistrictGeoJsonCache = () => {
 export const findDistrictForPoint = (
     lat,
     lon,
-    { districtList = null, provinceId = null, provinceName = null } = {},
+    { districtList = null, provinceId = null } = {},
 ) => {
-    if (lat == null || lon == null || isNaN(lat) || isNaN(lon)) return null;
+    const latNum = Number(lat);
+    const lonNum = Number(lon);
+    if (lat == null || lon == null || !Number.isFinite(latNum) || !Number.isFinite(lonNum)) return null;
 
     const spatialIndex = getCachedSpatialIndexSync();
 
     if (spatialIndex) {
-        const match = classifyCoordinateWithCache(lon, lat, spatialIndex, provinceId);
+        const match = classifyCoordinateWithCache(lonNum, latNum, spatialIndex, provinceId);
         if (match) {
             return {
                 feature: match.rawFeature || { properties: { ma_huyen: match.id, ten_huyen: match.name, ma_tinh: match.provinceId } },
@@ -61,7 +63,7 @@ export const findDistrictForPoint = (
 
     // Fallback nếu chưa tải xong index và có danh sách tâm quận huyện
     if (districtList?.length) {
-        const nearest = findNearest(lat, lon, districtList);
+        const nearest = findNearest(latNum, lonNum, districtList);
         if (nearest) {
             return {
                 feature: null,

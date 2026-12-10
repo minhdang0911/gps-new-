@@ -9,15 +9,14 @@ import React, { useState, useMemo } from 'react';
 import { Pagination } from 'antd';
 import { ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import DeviceTableRow from './DeviceTableRow';
+import { isOnlineCruise } from '../util/overviewMapHelpers';
 
-const isOnlineCruise = (cruise) => {
-    if (!cruise) return false;
-    const updated = cruise.updatedAt || cruise.createdAt;
-    if (!updated) return false;
-    return Date.now() - new Date(updated).getTime() < 24 * 60 * 60 * 1000;
-};
+function SortIcon({ col, sortKey, sortDir }) {
+    if (sortKey !== col) return <ArrowUpDown size={11} style={{ opacity: 0.35 }} />;
+    return sortDir === 'asc' ? <ArrowUp size={11} style={{ color: '#1677ff' }} /> : <ArrowDown size={11} style={{ color: '#1677ff' }} />;
+}
 
-export default function DeviceTable({ devices = [], cruiseByImei = {}, isEn, onlineMap }) {
+export default function DeviceTable({ devices = [], cruiseByImei = {}, isEn, onlineMap, onLocateOnMap }) {
     const t = (vi, en) => (isEn ? en : vi);
     const [sortKey, setSortKey] = useState('status');
     const [sortDir, setSortDir] = useState('asc');
@@ -29,11 +28,6 @@ export default function DeviceTable({ devices = [], cruiseByImei = {}, isEn, onl
         if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
         else { setSortKey(key); setSortDir('asc'); }
         setPage(1);
-    };
-
-    const SortIcon = ({ col }) => {
-        if (sortKey !== col) return <ArrowUpDown size={11} style={{ opacity: 0.35 }} />;
-        return sortDir === 'asc' ? <ArrowUp size={11} style={{ color: '#1677ff' }} /> : <ArrowDown size={11} style={{ color: '#1677ff' }} />;
     };
 
     const rows = useMemo(() => {
@@ -109,31 +103,31 @@ export default function DeviceTable({ devices = [], cruiseByImei = {}, isEn, onl
                     <thead style={{ position: 'sticky', top: 0, zIndex: 2 }}>
                         <tr>
                             <th style={thStyle('status')} onClick={() => handleSort('status')}>
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{t('Trạng thái', 'Status')} <SortIcon col="status" /></span>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{t('Trạng thái', 'Status')} <SortIcon col="status" sortKey={sortKey} sortDir={sortDir} /></span>
                             </th>
                             <th style={thStyle('plate')} onClick={() => handleSort('plate')}>
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{t('Biển số / IMEI', 'Plate / IMEI')} <SortIcon col="plate" /></span>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{t('Biển số / IMEI', 'Plate / IMEI')} <SortIcon col="plate" sortKey={sortKey} sortDir={sortDir} /></span>
                             </th>
                             <th style={thStyle('driver')}>{t('Tài xế', 'Driver')}</th>
                             <th style={thStyle('type')}>{t('Loại xe', 'Type')}</th>
                             <th style={thStyle('spd')} onClick={() => handleSort('spd')}>
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{t('Tốc độ', 'Speed')} <SortIcon col="spd" /></span>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{t('Tốc độ', 'Speed')} <SortIcon col="spd" sortKey={sortKey} sortDir={sortDir} /></span>
                             </th>
                             <th style={thStyle('mil')} onClick={() => handleSort('mil')}>
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{t('ODO', 'Odometer')} <SortIcon col="mil" /></span>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{t('ODO', 'Odometer')} <SortIcon col="mil" sortKey={sortKey} sortDir={sortDir} /></span>
                             </th>
                             <th style={thStyle('updated')} onClick={() => handleSort('updated')}>
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{t('Cập nhật', 'Updated')} <SortIcon col="updated" /></span>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{t('Cập nhật', 'Updated')} <SortIcon col="updated" sortKey={sortKey} sortDir={sortDir} /></span>
                             </th>
                             <th style={thStyle('exp')} onClick={() => handleSort('exp')}>
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{t('Hết hạn', 'Expires')} <SortIcon col="exp" /></span>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{t('Hết hạn', 'Expires')} <SortIcon col="exp" sortKey={sortKey} sortDir={sortDir} /></span>
                             </th>
                             <th style={thStyle('action')}>{t('Thao tác', 'Action')}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {paginatedRows.map((d, i) => (
-                            <DeviceTableRow key={d._id || d.imei} device={d} cruise={cruiseByImei[d.imei]} index={i} onlineMap={onlineMap} isEn={isEn} />
+                            <DeviceTableRow key={d._id || d.imei} device={d} cruise={cruiseByImei[d.imei]} index={i} onlineMap={onlineMap} isEn={isEn} onLocateOnMap={onLocateOnMap} />
                         ))}
                         {rows.length === 0 && (
                             <tr>

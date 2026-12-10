@@ -83,10 +83,10 @@ export function ZoomControl({ mapRef }) {
     );
 }
 
-export function ResetViewBtn({ onClick }) {
+export function ResetViewBtn({ onClick, isEn = false }) {
     return (
         <button
-            title="Về toàn quốc"
+            title={isEn ? 'Reset to Vietnam' : 'Về toàn quốc'}
             onClick={onClick}
             style={{
                 position: 'absolute', right: 14, top: 'calc(50% + 68px)', zIndex: 1000,
@@ -97,6 +97,29 @@ export function ResetViewBtn({ onClick }) {
             }}
         >
             <IconReset />
+        </button>
+    );
+}
+
+export function FitViewBtn({ onClick, disabled = false, isEn = false }) {
+    return (
+        <button
+            title={isEn ? 'Fit visible vehicles' : 'Thu gọn vừa khít các xe đang xem'}
+            onClick={onClick}
+            disabled={disabled}
+            style={{
+                position: 'absolute', right: 14, top: 'calc(50% + 106px)', zIndex: 1000,
+                width: 32, height: 32, border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10,
+                background: 'rgba(15,23,42,0.82)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)',
+                color: disabled ? '#64748b' : '#4ade80', cursor: disabled ? 'not-allowed' : 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                boxShadow: '0 2px 12px rgba(0,0,0,0.28)', outline: 'none', transition: 'background .15s',
+                opacity: disabled ? 0.5 : 1,
+            }}
+        >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+            </svg>
         </button>
     );
 }

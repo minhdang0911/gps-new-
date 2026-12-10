@@ -5,11 +5,12 @@
 
 'use client';
 
-import React, { useState, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { MapPin, X } from 'lucide-react';
 import { useClickOutside } from '../../hooks/useClickOutside';
-import { findNearest } from '../../util/geo';
-import { findDistrictForPoint } from '../../util/geoDistrict';
+import { getCachedSpatialIndexSync } from '../../lib/spatial/spatialLoader';
+import { loadDistrictGeoJson } from '../../util/geoDistrict';
+import { resolvePointRegion } from '../util/overviewRegionFilter';
 import { exportByRegion } from '../useOverviewExcel';
 import RegionFilterTrigger from './RegionFilterTrigger';
 import RegionProvinceList from './RegionProvinceList';
@@ -44,6 +45,7 @@ export default function RegionFilterPanel({
     const [distSearch, setDistSearch] = useState('');
     const [showExportMenu, setShowExportMenu] = useState(false);
     const [appliedProvIds, setAppliedProvIds] = useState(new Set());
+    const [spatialReady, setSpatialReady] = useState(() => Boolean(getCachedSpatialIndexSync()));
 
     const ref = useRef(null);
     const exportMenuRef = useRef(null);
@@ -51,40 +53,40 @@ export default function RegionFilterPanel({
     useClickOutside(ref, useCallback(() => setOpen(false), []), open);
     useClickOutside(exportMenuRef, useCallback(() => setShowExportMenu(false), []), showExportMenu);
 
+    useEffect(() => {
+        if (spatialReady) return undefined;
+        let active = true;
+        loadDistrictGeoJson().then((idx) => {
+            if (active && idx) setSpatialReady(true);
+        }).catch(() => {});
+        return () => { active = false; };
+    }, [spatialReady, open]);
+
     const deviceCountByProv = useMemo(() => {
         if (!provinces.length) return {};
         const counts = {};
         Object.values(cruiseByImei).forEach((cruise) => {
-            if (!cruise?.lat || !cruise?.lon) return;
-            const nearest = findNearest(cruise.lat, cruise.lon, provinces);
-            if (nearest) counts[nearest.id] = (counts[nearest.id] || 0) + 1;
+            if (cruise?.lat == null || cruise?.lon == null) return;
+            const { provinceId } = resolvePointRegion(cruise.lat, cruise.lon, provinces);
+            if (provinceId) counts[provinceId] = (counts[provinceId] || 0) + 1;
         });
         return counts;
-    }, [provinces, cruiseByImei]);
+    }, [provinces, cruiseByImei, spatialReady]);
 
     const districtDeviceCounts = useMemo(() => {
-        if (!hoveredProv) return {};
+        if (!hoveredProv || !spatialReady) return {};
         const dists = districtCache[hoveredProv.id];
         if (!dists?.length) return {};
         const counts = {};
+        const hoveredId = String(hoveredProv.id);
         Object.values(cruiseByImei).forEach((cruise) => {
-            if (!cruise?.lat || !cruise?.lon) return;
-            const res = findDistrictForPoint(cruise.lat, cruise.lon, {
-                districtList: dists,
-                provinceId: hoveredProv.id,
-                provinceName: hoveredProv.full_name,
-            });
-            const provId = res?.feature?.properties?.ma_tinh ? String(res.feature.properties.ma_tinh) : null;
-            if (provId) {
-                if (provId !== String(hoveredProv.id)) return;
-            } else {
-                const nearestProv = findNearest(cruise.lat, cruise.lon, provinces);
-                if (nearestProv?.id !== hoveredProv.id) return;
-            }
-            if (res?.id) counts[res.id] = (counts[res.id] || 0) + 1;
+            if (cruise?.lat == null || cruise?.lon == null) return;
+            const { provinceId, districtId } = resolvePointRegion(cruise.lat, cruise.lon, provinces, dists);
+            if (provinceId !== hoveredId) return;
+            if (districtId) counts[districtId] = (counts[districtId] || 0) + 1;
         });
         return counts;
-    }, [hoveredProv, districtCache, cruiseByImei, provinces]);
+    }, [hoveredProv, districtCache, cruiseByImei, provinces, spatialReady]);
 
     const handleHoverProv = async (prov) => {
         setHoveredProv(prov);
@@ -220,7 +222,7 @@ export default function RegionFilterPanel({
                             checkedProvs={checkedProvs}
                             checkedDists={checkedDists}
                             districtDeviceCounts={districtDeviceCounts}
-                            loadingDist={loadingDist}
+                            loadingDist={loadingDist || !spatialReady}
                             searchValue={distSearch}
                             onSearchChange={setDistSearch}
                             onToggleAllProv={() => { toggleProv(hoveredProv.id); setCheckedDists((prev) => ({ ...prev, [hoveredProv.id]: new Set() })); }}

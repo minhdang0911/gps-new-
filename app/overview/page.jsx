@@ -11,6 +11,7 @@ import { useOverviewData } from './hooks/useOverviewData';
 import OverviewStatsRow from './components/OverviewStatsRow';
 import OverviewMapCardHeader from './components/OverviewMapCardHeader';
 import OverviewHeaderActions from './components/OverviewHeaderActions';
+import ActiveFilterChips from './components/ActiveFilterChips';
 import DeviceTable from './components/DeviceTable';
 import ExpirationStatsModal from './components/ExpirationStatsModal';
 import VietnamMapDrillDown from './VietnamMapDrillDown';
@@ -26,8 +27,8 @@ export default function OverviewPage() {
         distributorFilter, setDistributorFilter,
         regionFilter, setRegionFilter, highlightDevice, setHighlightDevice,
         viewMode, setViewMode, isAdmin, isEn, onlineMap, distributorOptions,
-        distributorStats, filteredDevices, regionFilteredDevices,
-        displayTotal, displayOnline, displayOffline, expSummary,
+        distributorStats, regionFilteredDevices, displayDevices,
+        displayTotal, displayOnline, displayOffline, systemOnlineCount, expSummary,
         totalDevices, fetchAll, handleExport, setDrillDevices, drillDevices,
     } = data;
 
@@ -35,6 +36,7 @@ export default function OverviewPage() {
     const mapCardRef = useRef(null);
     const [fullscreen, setFullscreen] = useState(false);
     const [expModalOpen, setExpModalOpen] = useState(false);
+    const [regionResetKey, setRegionResetKey] = useState(0);
     const trackedExpCount = devices.filter((d) => Boolean(d?.date_exp)).length;
     const [mapHeight, setMapHeight] = useState(580);
 
@@ -90,17 +92,22 @@ export default function OverviewPage() {
                             </div>
                         )}
                         {!loading && totalDevices > 0 && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 6 }}>
-                                <div style={{ flex: 1, height: 4, borderRadius: 2, background: '#e2e8f0', overflow: 'hidden', maxWidth: 140 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 6, flexWrap: 'wrap' }}>
+                                <div style={{ flex: 1, height: 4, borderRadius: 2, background: '#e2e8f0', overflow: 'hidden', minWidth: 90, maxWidth: 140 }}>
                                     <div style={{
                                         height: '100%', borderRadius: 2, background: '#16a34a',
-                                        width: `${Math.round((displayOnline / Math.max(displayTotal, 1)) * 100)}%`,
+                                        width: `${Math.round((systemOnlineCount / Math.max(totalDevices, 1)) * 100)}%`,
                                         transition: 'width .4s ease',
                                     }} />
                                 </div>
                                 <span style={{ fontSize: 10.5, color: '#16a34a', fontWeight: 700 }}>
-                                    {Math.round((displayOnline / Math.max(displayTotal, 1)) * 100)}% online
+                                    {Math.round((systemOnlineCount / Math.max(totalDevices, 1)) * 100)}% online ({systemOnlineCount}/{totalDevices})
                                 </span>
+                                {displayTotal !== totalDevices && (
+                                    <span style={{ fontSize: 10.5, color: '#1d4ed8', fontWeight: 600 }}>
+                                        · {t(`Đang lọc: ${displayOnline}/${displayTotal} online`, `Filtered: ${displayOnline}/${displayTotal} online`)}
+                                    </span>
+                                )}
                             </div>
                         )}
                     </div>
@@ -115,6 +122,7 @@ export default function OverviewPage() {
                     devices={devices}
                     cruiseByImei={cruiseByImei}
                     setRegionFilter={setRegionFilter}
+                    regionResetKey={regionResetKey}
                     loading={loading}
                     refreshing={refreshing}
                     trackedExpCount={trackedExpCount}
@@ -158,13 +166,32 @@ export default function OverviewPage() {
                 isEn={isEn}
             />
 
+            <ActiveFilterChips
+                regionFilter={regionFilter}
+                provinces={provinces}
+                onClearRegion={() => {
+                    setRegionFilter(null);
+                    setRegionResetKey((k) => k + 1);
+                }}
+                mapFilter={mapFilter}
+                expDateFilter={expDateFilter}
+                expStatusFilter={expStatusFilter}
+                onClearMapFilter={() => toggleFilter('all')}
+                distributorFilter={distributorFilter}
+                distributorOptions={distributorOptions}
+                onClearDistributor={() => setDistributorFilter(null)}
+                displayTotal={displayTotal}
+                totalDevices={totalDevices}
+                isEn={isEn}
+            />
+
             <div className="ov-map-card" ref={mapCardRef}>
                 <OverviewMapCardHeader
                     viewMode={viewMode}
                     setViewMode={setViewMode}
                     devices={devices}
                     cruiseByImei={cruiseByImei}
-                    filteredDevices={filteredDevices}
+                    filteredDevices={displayDevices}
                     highlightDevice={highlightDevice}
                     setHighlightDevice={setHighlightDevice}
                     fullscreen={fullscreen}
@@ -178,16 +205,30 @@ export default function OverviewPage() {
                 <div className="ov-map-body" style={{ height: fullscreen ? '100%' : (viewMode === 'table' ? 620 : mapHeight) }}>
                     {viewMode === 'map' ? (
                         <VietnamMapDrillDown
-                            devices={filteredDevices}
+                            devices={displayDevices}
                             cruiseByImei={cruiseByImei}
                             height={fullscreen ? '100%' : mapHeight}
                             fullscreen={fullscreen}
-                            forceAllDevices={(mapFilter === 'online' || mapFilter === 'offline' || mapFilter === 'exp' || mapFilter === 'expired' || mapFilter === 'soon') && filteredDevices.length <= 500}
+                            forceAllDevices={
+                                (Boolean(regionFilter?.checkedProvs?.size) && displayDevices.length <= 500)
+                                || (displayDevices.length > 0 && displayDevices.length <= 50)
+                                || ((mapFilter === 'online' || mapFilter === 'offline' || mapFilter === 'exp' || mapFilter === 'expired' || mapFilter === 'soon') && displayDevices.length <= 500)
+                            }
                             highlightDevice={highlightDevice}
                             onDrillChange={setDrillDevices}
+                            isEn={isEn}
                         />
                     ) : (
-                        <DeviceTable devices={filteredDevices} cruiseByImei={cruiseByImei} isEn={isEn} onlineMap={onlineMap} />
+                        <DeviceTable
+                            devices={displayDevices}
+                            cruiseByImei={cruiseByImei}
+                            isEn={isEn}
+                            onlineMap={onlineMap}
+                            onLocateOnMap={(device) => {
+                                setHighlightDevice(device ? { ...device, _ts: Date.now() } : null);
+                                setViewMode('map');
+                            }}
+                        />
                     )}
                 </div>
             </div>

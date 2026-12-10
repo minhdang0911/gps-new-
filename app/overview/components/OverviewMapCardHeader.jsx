@@ -79,7 +79,10 @@ export default function OverviewMapCardHeader({
                     <OverviewSearchBox
                         devices={devices}
                         cruiseByImei={cruiseByImei}
-                        onSelect={(device) => setHighlightDevice(device ? { ...device, _ts: Date.now() } : null)}
+                        onSelect={(device) => {
+                            setHighlightDevice(device ? { ...device, _ts: Date.now() } : null);
+                            if (device && viewMode !== 'map') setViewMode('map');
+                        }}
                         isEn={isEn}
                     />
                 </div>
