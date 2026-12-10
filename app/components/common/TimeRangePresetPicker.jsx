@@ -1,15 +1,14 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { DatePicker, Form, Select, Space } from 'antd';
+import { Form, Select, Space } from 'antd';
+import CustomDateRangePicker from '../CustomDateRangePicker';
 import dayjs from 'dayjs';
 import isoWeek from 'dayjs/plugin/isoWeek';
 import quarterOfYear from 'dayjs/plugin/quarterOfYear';
 
 dayjs.extend(isoWeek);
 dayjs.extend(quarterOfYear);
-
-const { RangePicker } = DatePicker;
 
 /* =========================
    BUILD PRESET RANGE
@@ -140,10 +139,9 @@ export default function TimeRangePresetPicker({
             <Select value={presetKey} onChange={applyPreset} style={{ width: '100%' }} options={options} />
 
             <Form.Item name={name} noStyle>
-                <RangePicker
-                    showTime={showTime}
-                    format={format}
-                    style={{ width: '100%' }}
+                <CustomDateRangePicker
+                    isEn={isEn}
+                    showTime={Boolean(showTime)}
                     value={value}
                     onChange={(range) => {
                         onChange?.(range);

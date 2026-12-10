@@ -18,14 +18,14 @@ const highlight = (text, keyword) => {
     const str = String(text ?? '');
     const key = String(keyword ?? '').trim();
     if (!key) return str;
-    const re = new RegExp(escapeRegExp(key), 'ig');
+    const re = new RegExp(escapeRegExp(key), 'ig'); 
     const parts = str.split(re);
     const matches = str.match(re) || [];
     const out = [];
     for (let i = 0; i < parts.length; i += 1) {
         out.push(<span key={`p-${i}`}>{parts[i]}</span>);
         if (i < matches.length) {
-            out.push(
+            out.push(   
                 <span key={`m-${i}`} style={{ background: '#fff2b8', padding: '0 2px', borderRadius: 3 }}>
                     {matches[i]}
                 </span>,

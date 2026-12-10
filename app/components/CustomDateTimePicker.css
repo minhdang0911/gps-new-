@@ -1,0 +1,270 @@
+.iky-dtp {
+    position: relative;
+    width: 100%;
+    font-size: 13px;
+}
+
+.iky-dtp__trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid #d1d5db;
+    background-color: #ffffff;
+    color: #1f2937;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    box-sizing: border-box;
+}
+
+.iky-dtp__trigger:hover:not(:disabled) {
+    border-color: #9ca3af;
+}
+
+.iky-dtp__trigger--open {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
+.iky-dtp__trigger:disabled {
+    background-color: #f3f4f6;
+    color: #9ca3af;
+    border-color: #e5e7eb;
+    cursor: not-allowed;
+}
+
+.iky-dtp__value {
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.iky-dtp__placeholder {
+    color: #9ca3af;
+}
+
+.iky-dtp__icon {
+    flex-shrink: 0;
+    color: #6b7280;
+}
+
+.iky-dtp__trigger--open .iky-dtp__icon {
+    color: #2563eb;
+}
+
+.iky-dtp__popover {
+    position: fixed;
+    z-index: 2000;
+    width: 320px;
+    max-width: 92vw;
+    border-radius: 10px;
+    border: 1px solid #e5e7eb;
+    background-color: #ffffff;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+    padding: 10px;
+    box-sizing: border-box;
+}
+
+.iky-dtp__body {
+    display: flex;
+    gap: 10px;
+}
+
+.iky-dtp__calendar {
+    flex: 1;
+    min-width: 0;
+}
+
+.iky-dtp__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.iky-dtp__month-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #111827;
+}
+
+.iky-dtp__nav-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #4b5563;
+    cursor: pointer;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.iky-dtp__nav-btn:hover {
+    background-color: #f3f4f6;
+    color: #111827;
+}
+
+.iky-dtp__weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    margin-bottom: 4px;
+}
+
+.iky-dtp__weekday {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: #6b7280;
+    padding: 2px 0;
+}
+
+.iky-dtp__days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+}
+
+.iky-dtp__day {
+    height: 28px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    font-size: 12px;
+    color: #1f2937;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.iky-dtp__day:hover {
+    background-color: #f3f4f6;
+}
+
+.iky-dtp__day--outside {
+    color: #9ca3af;
+}
+
+.iky-dtp__day--today {
+    border: 1px solid #93c5fd;
+    color: #1d4ed8;
+    font-weight: 600;
+}
+
+.iky-dtp__day--selected {
+    background-color: #2563eb !important;
+    color: #ffffff !important;
+    font-weight: 600;
+}
+
+.iky-dtp__time {
+    width: 88px;
+    border-left: 1px solid #f3f4f6;
+    padding-left: 8px;
+    display: flex;
+    flex-direction: column;
+}
+
+.iky-dtp__time-title {
+    display: flex;
+    justify-content: space-around;
+    font-size: 11px;
+    font-weight: 600;
+    color: #6b7280;
+    margin-bottom: 6px;
+}
+
+.iky-dtp__time-cols {
+    display: flex;
+    gap: 4px;
+    height: 186px;
+}
+
+.iky-dtp__time-col {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-right: 2px;
+}
+
+.iky-dtp__time-col::-webkit-scrollbar {
+    width: 4px;
+}
+
+.iky-dtp__time-col::-webkit-scrollbar-thumb {
+    background: #d1d5db;
+    border-radius: 999px;
+}
+
+.iky-dtp__time-btn {
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    padding: 4px 0;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: #374151;
+    cursor: pointer;
+    text-align: center;
+}
+
+.iky-dtp__time-btn:hover {
+    background-color: #f3f4f6;
+}
+
+.iky-dtp__time-btn--active {
+    background-color: #eff6ff;
+    color: #1d4ed8;
+    font-weight: 600;
+}
+
+.iky-dtp__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #f3f4f6;
+}
+
+.iky-dtp__today-btn {
+    border: none;
+    background: transparent;
+    color: #2563eb;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 4px;
+}
+
+.iky-dtp__today-btn:hover {
+    background-color: #eff6ff;
+}
+
+.iky-dtp__done-btn {
+    border: none;
+    background-color: #2563eb;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 4px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.iky-dtp__done-btn:hover {
+    background-color: #1d4ed8;
+}

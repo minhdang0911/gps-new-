@@ -250,7 +250,7 @@ const Navbar = () => {
 
                     <div className="iky-nav__user" ref={dropdownRef} onClick={() => setOpenDropdown((prev) => !prev)}>
                         <span className="iky-nav__user-name">
-                            {!hydrated ? '...' : user?.username || user?.email || 'Tài khoản'}
+                            {!hydrated ? '...' : user?.username || user?.email || (isEn ? 'Account' : 'Tài khoản')}
                         </span>
                         {openDropdown ? <UpOutlined /> : <DownOutlined />}
 

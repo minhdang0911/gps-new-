@@ -5,6 +5,7 @@ import { Select, Tooltip, Switch } from 'antd';
 import { CaretRightOutlined, PauseOutlined, BorderOutlined, LoadingOutlined, QuestionCircleOutlined } from '@ant-design/icons';
 import { FixedSizeList as VirtualList } from 'react-window';
 import CruiseExportButton from '../../components/CruiseExportButton';
+import CustomDateTimePicker from '../../components/CustomDateTimePicker';
 import { formatDateFromDevice } from '../../util/FormatDate';
 import { distanceMeters, formatDuration } from '../../util/cruiseUtils';
 import { summarizeRouteOdo } from '../util/cruiseOdo';
@@ -104,12 +105,12 @@ export default function CruiseSidebar({
 
                     <div className="iky-cruise__form-row">
                         <label>{t.form.from}</label>
-                        <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+                        <CustomDateTimePicker value={start} onChange={setStart} isEn={isEn} />
                     </div>
 
                     <div className="iky-cruise__form-row">
                         <label>{t.form.to}</label>
-                        <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+                        <CustomDateTimePicker value={end} onChange={setEnd} isEn={isEn} />
                     </div>
 
                     <button className="iky-cruise__load-btn" onClick={handleLoadRoute} disabled={loadingRoute}>

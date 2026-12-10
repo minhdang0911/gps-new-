@@ -3,6 +3,8 @@
 import React from 'react';
 import DeviceListItem from './DeviceListItem';
 import { getDriverName } from '../util/monitorHelpers';
+import SearchableSelect from '../../components/SearchableSelect';
+import CustomDateTimePicker from '../../components/CustomDateTimePicker';
 
 export default function MonitorSidebar({
     t,
@@ -75,31 +77,35 @@ export default function MonitorSidebar({
 
                         <div className="iky-monitor__left-section">
                             <div className="iky-monitor__left-label">{t.filter.statusLabel}</div>
-                            <select
-                                className="iky-monitor__select"
+                            <SearchableSelect
                                 value={statusFilter}
-                                onChange={(e) => setStatusFilter(e.target.value)}
-                            >
-                                <option value="all">{t.filter.statusAll}</option>
-                                <option value="online">{t.filter.statusOnline}</option>
-                                <option value="offline">{t.filter.statusOffline}</option>
-                            </select>
+                                onChange={(val) => setStatusFilter(val)}
+                                searchPlaceholder={isEn ? 'Search status...' : 'Tìm trạng thái...'}
+                                emptyText={isEn ? 'No results' : 'Không có kết quả'}
+                                options={[
+                                    { value: 'all', label: t.filter.statusAll },
+                                    { value: 'online', label: t.filter.statusOnline },
+                                    { value: 'offline', label: t.filter.statusOffline },
+                                ]}
+                            />
                         </div>
 
                         <div className="iky-monitor__left-section">
                             <div className="iky-monitor__left-label">
                                 {isEn ? 'Service term' : 'Thời hạn dịch vụ'}
                             </div>
-                            <select
-                                className="iky-monitor__select"
+                            <SearchableSelect
                                 value={expFilter}
-                                onChange={(e) => setExpFilter?.(e.target.value)}
-                            >
-                                <option value="all">{t.filter.statusAll}</option>
-                                <option value="active">{isEn ? 'Active (> 30 days)' : 'Đang hiệu lực (> 30 ngày)'}</option>
-                                <option value="soon">{isEn ? 'Expiring soon (≤ 30 days)' : 'Sắp hết hạn (≤ 30 ngày)'}</option>
-                                <option value="expired">{isEn ? 'Expired' : 'Đã hết hạn'}</option>
-                            </select>
+                                onChange={(val) => setExpFilter?.(val)}
+                                searchPlaceholder={isEn ? 'Search term...' : 'Tìm thời hạn...'}
+                                emptyText={isEn ? 'No results' : 'Không có kết quả'}
+                                options={[
+                                    { value: 'all', label: t.filter.statusAll },
+                                    { value: 'active', label: isEn ? 'Active (> 30 days)' : 'Đang hiệu lực (> 30 ngày)' },
+                                    { value: 'soon', label: isEn ? 'Expiring soon (≤ 30 days)' : 'Sắp hết hạn (≤ 30 ngày)' },
+                                    { value: 'expired', label: isEn ? 'Expired' : 'Đã hết hạn' },
+                                ]}
+                            />
                         </div>
 
                         <div className="iky-monitor__left-section iky-monitor__left-section--list">
@@ -140,41 +146,41 @@ export default function MonitorSidebar({
                     <div className="iky-monitor__left-body">
                         <div className="iky-monitor__left-section">
                             <div className="iky-monitor__left-label">{t.history.selectVehicleLabel}</div>
-                            <select
-                                className="iky-monitor__select"
+                            <SearchableSelect
                                 value={historyDeviceId}
-                                onChange={(e) => setHistoryDeviceId(e.target.value)}
-                            >
-                                <option value="">{t.history.selectVehiclePlaceholder}</option>
-                                {deviceList.map((d, idx) => (
-                                    <option key={d._id} value={d._id}>
-                                        {idx + 1}. {(d.license_plate || d.imei || t.history.unknown).trim()}
-                                        {getDriverName(d)
-                                            ? ` - ${isEn ? 'Driver' : 'Tài xế'}: ${getDriverName(d)}`
-                                            : ''}
-                                        {d.phone_number ? ` - ${d.phone_number}` : ''}
-                                    </option>
-                                ))}
-                            </select>
+                                onChange={(val) => setHistoryDeviceId(val)}
+                                placeholder={t.history.selectVehiclePlaceholder}
+                                searchPlaceholder={isEn ? 'Search vehicle...' : 'Tìm xe...'}
+                                emptyText={isEn ? 'No results' : 'Không có kết quả'}
+                                options={[
+                                    { value: '', label: t.history.selectVehiclePlaceholder },
+                                    ...deviceList.map((d, idx) => ({
+                                        value: d._id,
+                                        label: `${idx + 1}. ${(d.license_plate || d.imei || t.history.unknown).trim()}${
+                                            getDriverName(d)
+                                                ? ` - ${isEn ? 'Driver' : 'Tài xế'}: ${getDriverName(d)}`
+                                                : ''
+                                        }${d.phone_number ? ` - ${d.phone_number}` : ''}`,
+                                    })),
+                                ]}
+                            />
                         </div>
 
                         <div className="iky-monitor__left-section">
                             <div className="iky-monitor__left-label">{t.history.fromLabel}</div>
-                            <input
-                                type="datetime-local"
-                                className="iky-monitor__input"
+                            <CustomDateTimePicker
                                 value={historyStart}
-                                onChange={(e) => setHistoryStart(e.target.value)}
+                                onChange={setHistoryStart}
+                                isEn={isEn}
                             />
                         </div>
 
                         <div className="iky-monitor__left-section">
                             <div className="iky-monitor__left-label">{t.history.toLabel}</div>
-                            <input
-                                type="datetime-local"
-                                className="iky-monitor__input"
+                            <CustomDateTimePicker
                                 value={historyEnd}
-                                onChange={(e) => setHistoryEnd(e.target.value)}
+                                onChange={setHistoryEnd}
+                                isEn={isEn}
                             />
                         </div>
 

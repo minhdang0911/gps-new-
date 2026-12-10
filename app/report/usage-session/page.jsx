@@ -374,10 +374,6 @@ export default function UsageSessionReportPage() {
                 <Col xs={24} lg={7}>
                     <Card className="usage-filter-card" title={t.filter.title} size="small">
                         <Form form={form} layout="vertical" onFinish={onFinish}>
-                            <Form.Item label={t.filter.sessionId} name="sessionId">
-                                <Input placeholder={t.filter.sessionIdPlaceholder} allowClear />
-                            </Form.Item>
-
                             <Form.Item label={t.filter.batteryId} name="batteryId">
                                 <Input placeholder={t.filter.batteryIdPlaceholder} allowClear />
                             </Form.Item>

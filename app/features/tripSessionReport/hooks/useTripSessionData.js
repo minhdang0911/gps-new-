@@ -42,9 +42,11 @@ function normalizeTripFilter({ values, plateToImeis }) {
         : undefined;
 
     const plate = values?.license_plate?.trim?.();
+    const imei = values?.imei?.trim?.();
 
     return {
         tripCode:      values?.tripCode?.trim?.() || undefined,
+        imei:          imei || undefined,
         soh:           values?.soh || undefined,
         startTime,
         endTime,

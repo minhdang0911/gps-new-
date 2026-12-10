@@ -40,7 +40,7 @@ export default function CruiseBottomNav({
                                     { key: 'stop', label: isEn ? 'Stop' : 'Dừng' },
                                     { key: 'park', label: isEn ? 'Park' : 'Đỗ' },
                                     { key: 'speed', label: isEn ? 'Speed' : 'Đồ thị vận tốc' },
-                                    { key: 'acc', label: 'Bật/tắt máy' },
+                                    { key: 'acc', label: isEn ? 'ACC On/Off' : 'Bật/tắt máy' },
                                     { key: 'stats', label: isEn ? 'Stats' : 'Thống kê' },
                                 ]}
                             />
