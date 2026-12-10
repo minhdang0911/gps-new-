@@ -58,6 +58,7 @@ export async function getAddressCollection() {
 }
 
 const DEFAULT_SYNC_COLLECTION = 'gps_sync_state';
+const DEFAULT_PAYGPS_EXP_COLLECTION = 'gps_paygps_exp_cache';
 
 export async function getDevicesSyncCollection() {
     const client = await getMongoClient();
@@ -65,5 +66,13 @@ export async function getDevicesSyncCollection() {
 
     const dbName = (process.env.MONGODB_DB_NAME || DEFAULT_DB_NAME).trim();
     return client.db(dbName).collection(DEFAULT_SYNC_COLLECTION);
+}
+
+export async function getPaygpsExpCollection() {
+    const client = await getMongoClient();
+    if (!client) return null;
+
+    const dbName = (process.env.MONGODB_DB_NAME || DEFAULT_DB_NAME).trim();
+    return client.db(dbName).collection(DEFAULT_PAYGPS_EXP_COLLECTION);
 }
 

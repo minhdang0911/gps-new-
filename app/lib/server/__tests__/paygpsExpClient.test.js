@@ -125,4 +125,59 @@ describe('paygpsExpClient', () => {
         expect(res.devices).toEqual([{ imei: '111', date_exp: '2027-01-01T00:00:00.000Z', active: 1 }]);
         expect(expCalls).toBe(2);
     });
+
+    test('recovers valid devices via adaptive chunk ladder and caches fallback on 500', async () => {
+        const allItems = Array.from({ length: 220 }, (_, i) => ({
+            imei: `86000000000${String(i + 1).padStart(4, '0')}`,
+            date_exp: '2027-12-11T00:00:00.000Z',
+            active: 1,
+        }));
+        const brokenIndex = 207; // 208th record crashes PayGPS with 500
+
+        const fetchMock = jest.fn(async (url) => {
+            if (url === 'https://gps-bms-tracking.iky.vn/login') {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({ accessToken: 'tok-500', refreshToken: 'ref-500' }),
+                };
+            }
+            const parsed = new URL(url);
+            const limit = Number(parsed.searchParams.get('limit'));
+            const page = Number(parsed.searchParams.get('page'));
+            const start = (page - 1) * limit;
+            const end = Math.min(allItems.length, start + limit);
+
+            if (brokenIndex >= start && brokenIndex < end) {
+                return {
+                    ok: false,
+                    status: 500,
+                    json: async () => ({ error: "Cannot read properties of undefined (reading 'date_exp')" }),
+                };
+            }
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({
+                    page,
+                    limit,
+                    total: allItems.length,
+                    devices: allItems.slice(start, end),
+                }),
+            };
+        });
+        global.fetch = fetchMock;
+
+        const first = await fetchPaygpsDevicesExp();
+        expect(first.configured).toBe(true);
+        expect(first.total).toBe(220);
+        expect(first.devices).toHaveLength(219);
+        expect(first.devices.some((d) => d.imei === allItems[brokenIndex].imei)).toBe(false);
+
+        const callsAfterFirst = fetchMock.mock.calls.length;
+        const second = await fetchPaygpsDevicesExp();
+        expect(second.devices).toHaveLength(219);
+        expect(second.fromCache).toBe(true);
+        expect(fetchMock).toHaveBeenCalledTimes(callsAfterFirst + 1); // only bulk probe once, 0 recovery re-scans
+    });
 });

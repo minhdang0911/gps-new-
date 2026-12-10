@@ -1,3 +1,9 @@
+import {
+    dedupDevicesByImei,
+    recoverPaygpsDevicesExp,
+    __resetPaygpsExpRecoveryForTests,
+} from './paygpsExpRecovery';
+
 const REQUEST_TIMEOUT_MS = 25000;
 const DEFAULT_PAGE_LIMIT = 200000;
 const MAX_PAGINATION_PAGES = 50;
@@ -37,6 +43,7 @@ export function __resetPaygpsExpClientForTests() {
     authInflightPromise = null;
     expInflightPromise = null;
     lastSuccessfulResult = null;
+    __resetPaygpsExpRecoveryForTests();
 }
 
 async function fetchWithTimeout(url, options = {}) {
@@ -167,6 +174,17 @@ async function executeFetchPaygpsDevicesExp(config, limit) {
     let { res, token: activeToken } = await fetchPageWithRecovery(config, token, { page: 1, limit });
 
     if (!res.ok) {
+        if (res.status >= 500) {
+            return recoverPaygpsDevicesExp(async ({ page, limit: chunkLimit }) => {
+                const { res: chunkRes, token: nextToken } = await fetchPageWithRecovery(
+                    config,
+                    activeToken,
+                    { page, limit: chunkLimit }
+                );
+                activeToken = nextToken;
+                return chunkRes;
+            });
+        }
         throw new Error(`PAYGPS_FETCH_FAILED_${res.status}`);
     }
 
@@ -198,21 +216,10 @@ async function executeFetchPaygpsDevicesExp(config, limit) {
         }
     }
 
-    const dedupedByImei = new Map();
-    for (const item of allDevices) {
-        const imei = item?.imei ? String(item.imei).trim() : '';
-        if (!imei) continue;
-        dedupedByImei.set(imei, {
-            imei,
-            date_exp: item.date_exp || null,
-            active: item.active ?? null,
-        });
-    }
-
     return {
         configured: true,
         total,
-        devices: Array.from(dedupedByImei.values()),
+        devices: dedupDevicesByImei(allDevices),
     };
 }
 
