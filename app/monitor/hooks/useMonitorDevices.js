@@ -148,8 +148,14 @@ export function useMonitorDevices({ token, onDeviceSelectReset, onOpenPopup }) {
 
     const filteredDevices = useMemo(() => {
         if (!deviceList?.length) return [];
+        const isDeviceOnline = (d) => {
+            if (!d) return false;
+            const updated = d.updatedAt || d.lastCruise?.updatedAt || d.lastCruise?.createdAt || d.createdAt;
+            if (!updated) return d.status === 10;
+            return Date.now() - new Date(updated).getTime() < 24 * 60 * 60 * 1000;
+        };
         const matchesFilters = (d) => {
-            const isOnline = d.status === 10;
+            const isOnline = isDeviceOnline(d);
             if (statusFilter === 'online' && !isOnline) return false;
             if (statusFilter === 'offline' && isOnline) return false;
             return matchesDeviceExpirationFilter(d, expByImei, expFilter);
