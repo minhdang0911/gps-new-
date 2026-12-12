@@ -1,5 +1,7 @@
 'use client';
 
+import SmartReportTable from '../../components/report/SmartReportTable';
+
 import React, { useEffect, useMemo, useState } from 'react';
 import dayjs from 'dayjs';
 import { Card, Empty, Spin, Table, Tag, Typography, message, Button, Space } from 'antd';
@@ -462,7 +464,7 @@ export default function MaintenanceDueReportPage() {
                 ) : data.length === 0 ? (
                     <Empty description={t.empty} />
                 ) : (
-                    <Table
+                    <SmartReportTable
                         rowKey={(row) => row?._id || row?.imei}
                         columns={columns}
                         dataSource={data}

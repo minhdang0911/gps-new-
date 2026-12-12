@@ -187,7 +187,11 @@ const MonitorPage = () => {
                     searchText={devicesHook.searchText} setSearchText={devicesHook.setSearchText}
                     statusFilter={devicesHook.statusFilter} setStatusFilter={devicesHook.setStatusFilter}
                     expFilter={devicesHook.expFilter} setExpFilter={devicesHook.setExpFilter}
-                    filteredDevices={devicesHook.filteredDevices} loadingDevices={devicesHook.loadingDevices}
+                    filteredDevices={devicesHook.filteredDevices}
+                    lastCruiseByImei={devicesHook.lastCruiseByImei}
+                    onlineCount={devicesHook.onlineCount}
+                    offlineCount={devicesHook.offlineCount}
+                    loadingDevices={devicesHook.loadingDevices}
                     selectedDevice={devicesHook.selectedDevice} socByImei={telemetryHook.socByImei} expByImei={devicesHook.expByImei}
                     handleSelectDevice={(d) => { devicesHook.handleSelectDevice(d); mapHook.setShowPopup(true); }}
                     listContainerRef={devicesHook.listContainerRef}

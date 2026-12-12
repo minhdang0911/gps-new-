@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback, useDeferredValue } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getDevices } from '../../lib/api/devices';
+import { getLastCruiseList } from '../../lib/api/report';
 import { getSharedPaygpsExpMap, getCachedPaygpsExpMap } from '../../lib/api/paygps';
 import { getCachedDevices, setCachedDevices, subscribeDevicesSync } from '../../util/deviceCache';
 import { MAX_DEVICE_LIMIT } from '../../lib/constants';
@@ -146,14 +147,51 @@ export function useMonitorDevices({ token, onDeviceSelectReset, onOpenPopup }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [deviceList]);
 
+    const lastCruiseListQuery = useQuery({
+        queryKey: ['monitor', 'last-cruise-list'],
+        queryFn: () => getLastCruiseList({ page: 1, limit: 2000 }),
+        enabled: Boolean(token),
+        staleTime: 60 * 1000,
+    });
+
+    const lastCruiseByImei = useMemo(() => {
+        const raw = lastCruiseListQuery.data;
+        const list = Array.isArray(raw)
+            ? raw
+            : Array.isArray(raw?.data?.data)
+              ? raw.data.data
+              : Array.isArray(raw?.data)
+                ? raw.data
+                : raw?.items || raw?.devices || [];
+        const map = {};
+        list.forEach((c) => {
+            const imei = c?.dev || c?.imei ? String(c.dev || c.imei).trim() : '';
+            if (imei) map[imei] = c;
+        });
+        return map;
+    }, [lastCruiseListQuery.data]);
+
+    const isDeviceOnline = useCallback((d) => {
+        if (!d) return false;
+        const imei = d?.imei ? String(d.imei).trim() : '';
+        const cruise = imei ? lastCruiseByImei[imei] : null;
+        if (!cruise) return false;
+        const updated = cruise.updatedAt || cruise.createdAt;
+        return updated ? Date.now() - new Date(updated).getTime() < 24 * 60 * 60 * 1000 : false;
+    }, [lastCruiseByImei]);
+
+    const { onlineCount, offlineCount } = useMemo(() => {
+        let online = 0;
+        let offline = 0;
+        (deviceList || []).forEach((d) => {
+            if (isDeviceOnline(d)) online += 1;
+            else offline += 1;
+        });
+        return { onlineCount: online, offlineCount: offline };
+    }, [deviceList, isDeviceOnline]);
+
     const filteredDevices = useMemo(() => {
         if (!deviceList?.length) return [];
-        const isDeviceOnline = (d) => {
-            if (!d) return false;
-            const updated = d.updatedAt || d.lastCruise?.updatedAt || d.lastCruise?.createdAt || d.createdAt;
-            if (!updated) return d.status === 10;
-            return Date.now() - new Date(updated).getTime() < 24 * 60 * 60 * 1000;
-        };
         const matchesFilters = (d) => {
             const isOnline = isDeviceOnline(d);
             if (statusFilter === 'online' && !isOnline) return false;
@@ -246,6 +284,9 @@ export function useMonitorDevices({ token, onDeviceSelectReset, onOpenPopup }) {
         expFilter,
         setExpFilter,
         filteredDevices,
+        lastCruiseByImei,
+        onlineCount,
+        offlineCount,
         listContainerRef,
         handleSelectDevice,
     };

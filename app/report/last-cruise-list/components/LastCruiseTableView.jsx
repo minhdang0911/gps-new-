@@ -1,6 +1,8 @@
 // app/report/last-cruise-list/components/LastCruiseTableView.jsx
 'use client';
 
+import SmartReportTable from '../../../components/report/SmartReportTable';
+
 import React from 'react';
 import { Table } from 'antd';
 
@@ -17,7 +19,7 @@ export default function LastCruiseTableView({
     onClearSelection,
 }) {
     return (
-        <Table
+        <SmartReportTable
             rowKey={(record) => record._id || `${record.dev}-${record.createdAt || record.tim || ''}`}
             columns={tableColumns}
             locale={customLocale}

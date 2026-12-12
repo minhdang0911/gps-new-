@@ -2,6 +2,8 @@
 
 'use client';
 
+import SmartReportTable from '../../components/report/SmartReportTable';
+
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { Card, Form, Input, Button, Row, Col, Table, Space, Typography, Grid, Divider, Statistic, Progress } from 'antd';
 import { SearchOutlined, ReloadOutlined, DownloadOutlined, SettingOutlined } from '@ant-design/icons';
@@ -408,7 +410,7 @@ const TripSessionReportPage = () => {
 
                                 <Divider style={{ margin: '8px 0' }} />
 
-                                <Table
+                                <SmartReportTable
                                     locale={{ emptyText: isEn ? 'No data' : 'Không tìm thấy dữ liệu' }}
                                     rowKey={(r) =>
                                         r._id ||

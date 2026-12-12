@@ -1,5 +1,7 @@
 'use client';
 
+import SmartReportTable from '../../components/report/SmartReportTable';
+
 import React, { useMemo, useState, useCallback, useEffect } from 'react';
 import { Card, Form, Input, Button, Row, Col, Table, Space, Typography, Select, Grid, Statistic, Divider } from 'antd';
 import { SearchOutlined, ReloadOutlined, DownloadOutlined, SettingOutlined } from '@ant-design/icons';
@@ -457,7 +459,7 @@ const TripReportPage = () => {
 
                                 <Divider style={{ margin: '8px 0' }} />
 
-                                <Table
+                                <SmartReportTable
                                     rowKey={(r) => r._id || `${r.imei}-${r.date}`}
                                     columns={columns}
                                     locale={{ emptyText: isEn ? 'No data' : 'Không tìm thấy dữ liệu' }}

@@ -1,5 +1,7 @@
 'use client';
 
+import SmartReportTable from '../../components/report/SmartReportTable';
+
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import dayjs from 'dayjs';
 import {
@@ -830,7 +832,7 @@ export default function MaintenanceHistoryReportPage() {
                 ) : pagedData.length === 0 ? (
                     <Empty description={t.empty} />
                 ) : (
-                    <Table
+                    <SmartReportTable
                         rowKey={(row) =>
                             row?._id || `${getRowImei(row)}-${row?.createdAt || ''}-${row?.maintenanceDate || ''}`
                         }

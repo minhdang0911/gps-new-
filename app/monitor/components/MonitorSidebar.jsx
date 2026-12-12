@@ -1,6 +1,7 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useMemo } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import DeviceListItem from './DeviceListItem';
 import { getDriverName } from '../util/monitorHelpers';
 import SearchableSelect from '../../components/SearchableSelect';
@@ -34,7 +35,43 @@ export default function MonitorSidebar({
     historyMessage,
     historyMessageType,
     deviceList,
+    lastCruiseByImei,
+    onlineCount: onlineCountProp,
+    offlineCount: offlineCountProp,
 }) {
+    const [collapsed, setCollapsed] = useState(false);
+
+    const { onlineCount, offlineCount } = useMemo(() => {
+        if (typeof onlineCountProp === 'number' && typeof offlineCountProp === 'number') {
+            return { onlineCount: onlineCountProp, offlineCount: offlineCountProp };
+        }
+        let online = 0;
+        let offline = 0;
+        (deviceList || []).forEach((d) => {
+            if (d?.status === 10) online += 1;
+            else offline += 1;
+        });
+        return { onlineCount: online, offlineCount: offline };
+    }, [deviceList, onlineCountProp, offlineCountProp]);
+
+    const displayDevices = filteredDevices || [];
+
+    if (collapsed) {
+        return (
+            <aside className="iky-monitor__left iky-monitor__left--collapsed">
+                <button
+                    type="button"
+                    className="iky-monitor__collapse-btn"
+                    onClick={() => setCollapsed(false)}
+                    title={isEn ? 'Expand sidebar' : 'Mở rộng thanh bên'}
+                    aria-label="Expand sidebar"
+                >
+                    <ChevronRight size={16} />
+                </button>
+            </aside>
+        );
+    }
+
     return (
         <aside className="iky-monitor__left">
             <div
@@ -42,7 +79,7 @@ export default function MonitorSidebar({
                     'iky-monitor__left-card' + (leftTab === 'monitor' ? ' iky-monitor__left-card--full' : '')
                 }
             >
-                <div className="iky-monitor__left-tabs">
+                <div className="iky-monitor__left-tabs" style={{ position: 'relative' }}>
                     <button
                         className={
                             'iky-monitor__left-tab' +
@@ -60,6 +97,15 @@ export default function MonitorSidebar({
                         onClick={() => setLeftTab('history')}
                     >
                         {t.tabs.history}
+                    </button>
+                    <button
+                        type="button"
+                        className="iky-monitor__collapse-btn iky-monitor__collapse-btn--inline"
+                        onClick={() => setCollapsed(true)}
+                        title={isEn ? 'Collapse sidebar' : 'Thu gọn thanh bên'}
+                        aria-label="Collapse sidebar"
+                    >
+                        <ChevronLeft size={15} />
                     </button>
                 </div>
 
@@ -109,20 +155,26 @@ export default function MonitorSidebar({
                         </div>
 
                         <div className="iky-monitor__left-section iky-monitor__left-section--list">
-                            <div className="iky-monitor__left-label">
-                                {t.list.label}{' '}
-                                <span className="iky-monitor__count">({filteredDevices.length})</span>
+                            <div className="iky-monitor__left-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                                <span>
+                                    {t.list.label}{' '}
+                                    <span className="iky-monitor__count">({displayDevices.length})</span>
+                                </span>
+                                <span className="iky-monitor__summary-badges">
+                                    <span className="iky-monitor__summary-dot iky-monitor__summary-dot--on">{onlineCount}</span>
+                                    <span className="iky-monitor__summary-dot iky-monitor__summary-dot--off">{offlineCount}</span>
+                                </span>
                             </div>
 
                             <div className="iky-monitor__device-list" ref={listContainerRef}>
                                 {loadingDevices && <div className="iky-loading">{t.list.loading}</div>}
 
-                                {!loadingDevices && filteredDevices.length === 0 && (
+                                {!loadingDevices && displayDevices.length === 0 && (
                                     <div className="iky-monitor__empty">{t.list.empty}</div>
                                 )}
 
                                 {!loadingDevices &&
-                                    filteredDevices.map((d, idx) => (
+                                    displayDevices.map((d, idx) => (
                                         <DeviceListItem
                                             key={d._id}
                                             d={d}

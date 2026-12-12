@@ -1,5 +1,7 @@
 'use client';
 
+import SmartReportTable from '../../components/report/SmartReportTable';
+
 import React, { useMemo, useState, useCallback } from 'react';
 import { Card, Form, Input, Button, Row, Col, Table, Space, Typography, Select, Grid } from 'antd';
 import { SearchOutlined, ReloadOutlined, DownloadOutlined, SettingOutlined } from '@ant-design/icons';
@@ -350,7 +352,7 @@ const BatterySummaryReportPage = () => {
                         }
                     >
                         {viewMode === 'table' ? (
-                            <Table
+                            <SmartReportTable
                                 locale={{ emptyText: <ReportEmptyState hasSearched={hasSearched} isEn={isEn} /> }}
                                 rowKey={(record) =>
                                     record._id || `${record.imei}-${record.date}-${record.batteryId || ''}`

@@ -198,13 +198,47 @@ export function useCruiseLeafletMap({
         const initialCoords = playbackRoute.coords;
         if (!pts.length || !initialCoords.length) return;
 
+        const getPointSpeed = (pt) => parseFloat(String(pt?.velocity ?? pt?.spd ?? pt?.speed ?? pt?.v ?? pt?.gps_speed ?? 0)) || 0;
+        const getSpeedColor = (speed) => {
+            const v = Number(speed) || 0;
+            if (v > 80) return '#ec4899';
+            if (v > 50) return '#f59e0b';
+            if (v > 0) return '#0ea5e9';
+            return '#1f2937';
+        };
+
+        const renderColoredSegments = (group, coordsList, pointsList) => {
+            group.clearLayers();
+            if (!coordsList || coordsList.length < 2) return;
+            let segCoords = [coordsList[0]];
+            let segColor = getSpeedColor(getPointSpeed(pointsList?.[0]));
+            for (let i = 1; i < coordsList.length; i++) {
+                const ptIdx = Math.min(i, (pointsList?.length || 1) - 1);
+                const c = getSpeedColor(getPointSpeed(pointsList?.[ptIdx]));
+                if (c === segColor) {
+                    segCoords.push(coordsList[i]);
+                } else {
+                    segCoords.push(coordsList[i]);
+                    LMap.polyline(segCoords, {
+                        color: segColor, weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false, smoothFactor: 1.0,
+                    }).addTo(group);
+                    segCoords = [coordsList[i]];
+                    segColor = c;
+                }
+            }
+            if (segCoords.length >= 2) {
+                LMap.polyline(segCoords, {
+                    color: segColor, weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false, smoothFactor: 1.0,
+                }).addTo(group);
+            }
+        };
+
         polylineCasingRef.current = LMap.polyline(initialCoords, {
             color: '#ffffff', weight: 9, opacity: 0.9, lineCap: 'round', lineJoin: 'round', interactive: false, smoothFactor: 1.0,
         }).addTo(map);
 
-        polylineRef.current = LMap.polyline(initialCoords, {
-            color: '#1a1a2e', weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false, smoothFactor: 1.0,
-        }).addTo(map);
+        polylineRef.current = LMap.layerGroup().addTo(map);
+        renderColoredSegments(polylineRef.current, initialCoords, pts);
 
         startMarkerRef.current = LMap.circleMarker(initialCoords[0], {
             radius: 9, weight: 3, color: '#ffffff', fillColor: '#16a34a', fillOpacity: 1, interactive: false, pane: 'markerPane',
@@ -235,7 +269,7 @@ export function useCruiseLeafletMap({
 
         applyMovingMarkerPose(firstPoint.lat, firstPoint.lon, getRouteBearing(pts, 0));
 
-        const bounds = polylineRef.current.getBounds();
+        const bounds = polylineCasingRef.current.getBounds();
         if (bounds?.isValid?.()) {
             map.fitBounds(bounds, { padding: [40, 40], maxZoom: 19 });
         }
@@ -270,8 +304,41 @@ export function useCruiseLeafletMap({
         if (!polylineRef.current || !polylineCasingRef.current || !pts.length) return;
 
         if (coords.length >= 2) {
-            polylineRef.current.setLatLngs(coords);
             polylineCasingRef.current.setLatLngs(coords);
+            polylineRef.current.clearLayers();
+            const getPointSpeed = (pt) => parseFloat(String(pt?.velocity ?? pt?.spd ?? pt?.speed ?? pt?.v ?? pt?.gps_speed ?? 0)) || 0;
+        const getSpeedColor = (speed) => {
+                const v = Number(speed) || 0;
+                if (v > 80) return '#ec4899';
+                if (v > 50) return '#f59e0b';
+                if (v > 0) return '#0ea5e9';
+                return '#1f2937';
+            };
+            const getPtVelocity = (i) => {
+                const renderIdx = playbackRoute?.playToRenderIdx?.[i];
+                const rawPt = renderIdx != null ? mapRouteData?.[renderIdx] : null;
+                return getPointSpeed(rawPt || pts[Math.min(Math.floor((i / coords.length) * pts.length), pts.length - 1)]);
+            };
+            let segCoords = [coords[0]];
+            let segColor = getSpeedColor(getPtVelocity(0));
+            for (let i = 1; i < coords.length; i++) {
+                const c = getSpeedColor(getPtVelocity(i));
+                if (c === segColor) {
+                    segCoords.push(coords[i]);
+                } else {
+                    segCoords.push(coords[i]);
+                    LMap.polyline(segCoords, {
+                        color: segColor, weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false, smoothFactor: 1.0,
+                    }).addTo(polylineRef.current);
+                    segCoords = [coords[i]];
+                    segColor = c;
+                }
+            }
+            if (segCoords.length >= 2) {
+                LMap.polyline(segCoords, {
+                    color: segColor, weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false, smoothFactor: 1.0,
+                }).addTo(polylineRef.current);
+            }
         }
         if (coords.length >= 1) {
             startMarkerRef.current?.setLatLng(coords[0]);

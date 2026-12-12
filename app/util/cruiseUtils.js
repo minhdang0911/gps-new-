@@ -339,6 +339,7 @@ export const buildPlaybackRoute = (mapPoints = [], mapToRawIndices = [], snapped
         validMap.push({
             lat: p.lat,
             lon: p.lon,
+            velocity: p.velocity ?? p.spd ?? p.speed ?? 0,
             renderIdx: j,
             rawIdx: typeof mapToRawIndices[j] === 'number' ? mapToRawIndices[j] : j,
         });
@@ -405,7 +406,7 @@ export const buildPlaybackRoute = (mapPoints = [], mapToRawIndices = [], snapped
     }
 
     if (snapPts.length < 2) {
-        const points = validMap.map(({ lat, lon }) => ({ lat, lon }));
+        const points = validMap.map(({ lat, lon, velocity }) => ({ lat, lon, velocity }));
         const coords = validMap.map(({ lat, lon }) => [lat, lon]);
         const playToRenderIdx = validMap.map((m) => m.renderIdx);
         const playToRawIdx = validMap.map((m) => m.rawIdx);

@@ -1,5 +1,7 @@
 'use client';
 
+import SmartReportTable from '../../components/report/SmartReportTable';
+
 import React, { useEffect, useMemo, useState } from 'react';
 import { Card, Form, Input, Button, Row, Col, Table, DatePicker, Space, Typography, Grid, Select } from 'antd';
 import { SearchOutlined, ReloadOutlined, SettingOutlined } from '@ant-design/icons';
@@ -461,7 +463,7 @@ export default function UsageSessionReportPage() {
                         }
                     >
                         {viewMode === 'table' ? (
-                            <Table
+                            <SmartReportTable
                                 tableLayout="fixed"
                                 rowKey={(record) => record._id || record.usageCode}
                                 columns={columnsResizable}

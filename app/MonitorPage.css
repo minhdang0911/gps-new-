@@ -947,3 +947,137 @@
 .iky-prominent-marker-pin {
     transition: transform 0.5s cubic-bezier(0.25, 1, 0.5, 1);
 }
+
+/* Sidebar Collapse, Quick Chips, Summary Badges & Pin Button */
+.iky-monitor__left--collapsed {
+    width: 48px !important;
+    padding: 12px 6px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+}
+
+.iky-monitor__collapse-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid #e5e7eb;
+    background: #ffffff;
+    color: #4b5563;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    transition: all 0.15s ease;
+}
+
+.iky-monitor__collapse-btn:hover {
+    background: #f3f4f6;
+    color: #111827;
+}
+
+.iky-monitor__collapse-btn--inline {
+    width: 26px;
+    height: 26px;
+    margin: auto 6px auto 0;
+    box-shadow: none;
+    border-color: transparent;
+    background: transparent;
+}
+
+.iky-monitor__quick-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 7px;
+}
+
+.iky-monitor__chip {
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid #e5e7eb;
+    background: #f9fafb;
+    color: #4b5563;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.iky-monitor__chip:hover {
+    border-color: #cbd5e1;
+    background: #f1f5f9;
+}
+
+.iky-monitor__chip--active {
+    border-color: #2563eb;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-weight: 600;
+}
+
+.iky-monitor__summary-badges {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.iky-monitor__summary-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 6px;
+    border-radius: 999px;
+}
+
+.iky-monitor__summary-dot::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+}
+
+.iky-monitor__summary-dot--on {
+    background: #f0fdf4;
+    color: #15803d;
+}
+
+.iky-monitor__summary-dot--on::before {
+    background: #22c55e;
+}
+
+.iky-monitor__summary-dot--off {
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.iky-monitor__summary-dot--off::before {
+    background: #ef4444;
+}
+
+.iky-pin-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: #9ca3af;
+    cursor: pointer;
+    padding: 0;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.iky-pin-btn:hover {
+    background: #f3f4f6;
+    color: #f59e0b;
+}
+
+.iky-pin-btn--active {
+    color: #f59e0b;
+}

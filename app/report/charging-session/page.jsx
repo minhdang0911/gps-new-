@@ -1,5 +1,7 @@
 'use client';
 
+import SmartReportTable from '../../components/report/SmartReportTable';
+
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { Card, Form, Input, Button, Row, Col, Table, Space, Typography, Grid, Progress } from 'antd';
 import { SearchOutlined, ReloadOutlined, DownloadOutlined, SettingOutlined } from '@ant-design/icons';
@@ -407,7 +409,7 @@ const ChargingSessionReportPage = () => {
                                     </div>
                                 )}
 
-                                <Table
+                                <SmartReportTable
                                 rowKey={(r) =>
                                     r._id || r.sessionId || `${r.imei}-${r.start || r.startTime}-${r.end || r.endTime}`
                                 }
