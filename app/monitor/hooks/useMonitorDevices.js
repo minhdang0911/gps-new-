@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef, useCallback, useDeferredValue } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Pusher from 'pusher-js';
 import { getDevices } from '../../lib/api/devices';
 import { getLastCruiseList } from '../../lib/api/report';
 import { getSharedPaygpsExpMap, getCachedPaygpsExpMap } from '../../lib/api/paygps';
@@ -153,6 +154,25 @@ export function useMonitorDevices({ token, onDeviceSelectReset, onOpenPopup }) {
         enabled: Boolean(token),
         staleTime: 60 * 1000,
     });
+
+    useEffect(() => {
+        const key = process.env.NEXT_PUBLIC_PUSHER_KEY;
+        const cluster = process.env.NEXT_PUBLIC_PUSHER_CLUSTER || 'ap1';
+        if (!key || !token) return;
+
+        const pusher = new Pusher(key, { cluster });
+        const channel = pusher.subscribe('devices-channel');
+        channel.bind('devices-updated', () => {
+            queryClient.invalidateQueries({ queryKey: ['monitor', 'devices'] });
+            queryClient.invalidateQueries({ queryKey: ['monitor', 'last-cruise-list'] });
+        });
+
+        return () => {
+            channel.unbind_all();
+            channel.unsubscribe();
+            pusher.disconnect();
+        };
+    }, [token, queryClient]);
 
     const lastCruiseByImei = useMemo(() => {
         const raw = lastCruiseListQuery.data;

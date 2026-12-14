@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Maximize2, Minimize2 } from 'lucide-react';
+import MapTileSwitcher from './components/MapTileSwitcher';
 import './MonitorPage.css';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
@@ -30,6 +32,24 @@ const MqttConnector = dynamic(() => import('./components/MqttConnector'), {
 const MonitorPage = () => {
     const router = useRouter();
     const isEn = useIsEn();
+    const [zenMode, setZenMode] = useState(false);
+
+    useEffect(() => {
+        if (!zenMode) return;
+        const onKey = (e) => {
+            if (e.key === 'Escape') setZenMode(false);
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [zenMode]);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            mapHook?.mapRef?.current?.invalidateSize?.();
+        }, 80);
+        return () => clearTimeout(timer);
+    }, [zenMode]);
+
     const t = isEn ? locales.en.monitor : locales.vi.monitor;
 
     const token = useMemo(() => {
@@ -204,7 +224,56 @@ const MonitorPage = () => {
                 />
 
                 <section className="iky-monitor__center">
-                    <div className="iky-monitor__map">
+                    <div
+                        className="iky-monitor__map"
+                        style={
+                            zenMode
+                                ? {
+                                      position: 'fixed',
+                                      inset: 0,
+                                      zIndex: 9999,
+                                      width: '100vw',
+                                      height: '100vh',
+                                      borderRadius: 0,
+                                  }
+                                : undefined
+                        }
+                    >
+                        <button
+                            type="button"
+                            onClick={() => setZenMode((v) => !v)}
+                            title={
+                                zenMode
+                                    ? isEn ? 'Exit fullscreen (Esc)' : 'Thoát treo màn hình (Esc)'
+                                    : isEn ? 'Wallboard mode' : 'Chế độ treo màn hình'
+                            }
+                            style={{
+                                position: 'absolute',
+                                top: 14,
+                                right: 16,
+                                zIndex: 900,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 6,
+                                padding: '6px 10px',
+                                borderRadius: 8,
+                                border: '1px solid #e5e7eb',
+                                background: 'rgba(255,255,255,0.95)',
+                                color: '#1f2937',
+                                fontSize: 12,
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                                boxShadow: '0 4px 12px rgba(15,23,42,0.12)',
+                            }}
+                        >
+                            {zenMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                            <span>{zenMode ? (isEn ? 'Exit' : 'Thoát') : isEn ? 'Wallboard' : 'Treo màn'}</span>
+                        </button>
+                        <MapTileSwitcher
+                            mapRef={mapHook.mapRef}
+                            isEn={isEn}
+                            style={{ bottom: 24, right: 16 }}
+                        />
                         <div
                             id="iky-map"
                             className="iky-monitor__map-inner"

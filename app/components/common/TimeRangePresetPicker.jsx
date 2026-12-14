@@ -18,7 +18,7 @@ export const buildPresetRange = (key) => {
 
     switch (key) {
         case 'today':
-            return [now.startOf('day'), now.endOf('day')];
+            return [now.startOf('day'), now];
 
         case 'yesterday': {
             const prev = now.subtract(1, 'day');
@@ -26,7 +26,7 @@ export const buildPresetRange = (key) => {
         }
 
         case 'thisWeek':
-            return [now.startOf('isoWeek'), now.endOf('isoWeek')];
+            return [now.startOf('isoWeek'), now];
 
         case 'lastWeek': {
             const prev = now.subtract(1, 'week');
@@ -34,7 +34,7 @@ export const buildPresetRange = (key) => {
         }
 
         case 'thisMonth':
-            return [now.startOf('month'), now.endOf('month')];
+            return [now.startOf('month'), now];
 
         case 'lastMonth': {
             const prev = now.subtract(1, 'month');
@@ -42,13 +42,13 @@ export const buildPresetRange = (key) => {
         }
 
         case 'last3Months':
-            return [now.subtract(3, 'month').startOf('day'), now.endOf('day')];
+            return [now.subtract(3, 'month').startOf('day'), now];
 
         case 'last6Months':
-            return [now.subtract(6, 'month').startOf('day'), now.endOf('day')];
+            return [now.subtract(6, 'month').startOf('day'), now];
 
         case 'thisQuarter':
-            return [now.startOf('quarter'), now.endOf('quarter')];
+            return [now.startOf('quarter'), now];
 
         case 'prevQuarter': {
             const prev = now.subtract(1, 'quarter');
@@ -56,7 +56,7 @@ export const buildPresetRange = (key) => {
         }
 
         case 'thisYear':
-            return [now.startOf('year'), now.endOf('year')];
+            return [now.startOf('year'), now];
 
         case 'lastYear': {
             const prev = now.subtract(1, 'year');
@@ -136,7 +136,14 @@ export default function TimeRangePresetPicker({
     ========================= */
     return (
         <Space orientation="vertical" style={{ width: '100%' }} size={8}>
-            <Select value={presetKey} onChange={applyPreset} style={{ width: '100%' }} options={options} />
+            <Select
+                showSearch
+                optionFilterProp="label"
+                value={presetKey}
+                onChange={applyPreset}
+                style={{ width: '100%' }}
+                options={options}
+            />
 
             <Form.Item name={name} noStyle>
                 <CustomDateRangePicker

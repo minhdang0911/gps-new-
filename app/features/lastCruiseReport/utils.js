@@ -85,8 +85,8 @@ export const applyClientFilterSort = ({ rawData, filterValues, sortMode }) => {
     }
 
     if (timeRange && timeRange.length === 2) {
-        const start = timeRange[0].startOf('day').valueOf();
-        const end = timeRange[1].endOf('day').valueOf();
+        const start = timeRange[0].valueOf();
+        const end = timeRange[1].valueOf();
         rows = rows.filter((item) => {
             const time = item.createdAt ? new Date(item.createdAt).getTime() : NaN;
             return Number.isFinite(time) && time >= start && time <= end;

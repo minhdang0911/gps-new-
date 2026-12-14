@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getDevicesSyncCollection, isMongoConfigured } from '../../lib/server/mongodb';
 import { getDevicesSyncState, bumpDevicesSyncState } from '../../lib/server/devicesSyncStore';
 import { checkGeocodeRateLimit, isAllowedGeocodeOrigin } from '../../lib/server/geocodeGuard';
+import { triggerDevicesUpdated } from '../../lib/pusherServer';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,6 +22,8 @@ export async function GET(req) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     if (!isMongoConfigured()) {
+        const body = await req.json().catch(() => ({}));
+        await triggerDevicesUpdated({ action: body?.action || 'sync' });
         return NextResponse.json({ configured: false, version: 0 }, { headers: NO_STORE_HEADERS });
     }
 
@@ -45,6 +48,8 @@ export async function POST(req) {
         return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }
     if (!isMongoConfigured()) {
+        const body = await req.json().catch(() => ({}));
+        await triggerDevicesUpdated({ action: body?.action || 'sync' });
         return NextResponse.json({ configured: false, version: 0 }, { headers: NO_STORE_HEADERS });
     }
 
@@ -55,6 +60,7 @@ export async function POST(req) {
             senderId: body?.senderId,
             action: body?.action,
         });
+        await triggerDevicesUpdated({ action: body?.action, version: state?.version });
         return NextResponse.json(state, { headers: NO_STORE_HEADERS });
     } catch {
         return NextResponse.json({ configured: false, version: 0 }, { status: 500, headers: NO_STORE_HEADERS });

@@ -53,8 +53,8 @@ export default function LastCruiseFilterForm({
                         key={timePresetResetKey}
                         name="timeRange"
                         locale={isEnglish ? 'en' : 'vi'}
-                        format="YYYY-MM-DD"
-                        showTime={false}
+                        format="YYYY-MM-DD HH:mm"
+                        showTime={true}
                     />
                 </Form.Item>
 

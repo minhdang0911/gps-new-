@@ -21,6 +21,7 @@ export function useRemoteDevicesSync({ enabled = true } = {}) {
 
     useEffect(() => {
         if (!enabled || typeof window === 'undefined') return;
+        if (process.env.NEXT_PUBLIC_PUSHER_KEY) return;
 
         const checkVersion = async () => {
             if (busyRef.current) return;

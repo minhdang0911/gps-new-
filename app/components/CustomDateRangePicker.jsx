@@ -28,6 +28,7 @@ export default function CustomDateRangePicker({
 
     const [open, setOpen] = useState(false);
     const [activeSide, setActiveSide] = useState('start'); // 'start' | 'end'
+    const [pickerView, setPickerView] = useState('day'); // 'day' | 'month' | 'year'
     const [viewDate, setViewDate] = useState(() => startVal || dayjs());
     const [popoverPos, setPopoverPos] = useState({ top: 0, left: 0 });
 
@@ -260,7 +261,40 @@ export default function CustomDateRangePicker({
                                 >
                                     <ChevronLeft size={15} />
                                 </button>
-                                <span className="iky-drp__month-label">{monthLabel}</span>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPickerView((v) => (v === 'month' ? 'day' : 'month'))}
+                                        style={{
+                                            border: '1px solid #e5e7eb',
+                                            borderRadius: 6,
+                                            padding: '2px 7px',
+                                            fontSize: 12,
+                                            fontWeight: 600,
+                                            color: pickerView === 'month' ? '#1d4ed8' : '#111827',
+                                            background: pickerView === 'month' ? '#eff6ff' : '#f9fafb',
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        {isEn ? MONTHS_EN[viewMonth].slice(0, 3) : `Tháng ${viewMonth + 1}`}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPickerView((v) => (v === 'year' ? 'day' : 'year'))}
+                                        style={{
+                                            border: '1px solid #e5e7eb',
+                                            borderRadius: 6,
+                                            padding: '2px 7px',
+                                            fontSize: 12,
+                                            fontWeight: 600,
+                                            color: pickerView === 'year' ? '#1d4ed8' : '#111827',
+                                            background: pickerView === 'year' ? '#eff6ff' : '#f9fafb',
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        {viewYear}
+                                    </button>
+                                </div>
                                 <button
                                     type="button"
                                     className="iky-drp__nav-btn"
@@ -270,40 +304,103 @@ export default function CustomDateRangePicker({
                                 </button>
                             </div>
 
-                            <div className="iky-drp__weekdays">
-                                {weekdays.map((wd) => (
-                                    <div key={wd} className="iky-drp__weekday">
-                                        {wd}
+                            {pickerView === 'month' ? (
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, padding: '6px 0' }}>
+                                    {Array.from({ length: 12 }, (_, m) => {
+                                        const active = m === viewMonth;
+                                        return (
+                                            <button
+                                                key={m}
+                                                type="button"
+                                                onClick={() => {
+                                                    setViewDate((d) => d.month(m));
+                                                    setPickerView('day');
+                                                }}
+                                                style={{
+                                                    padding: '8px 4px',
+                                                    borderRadius: 6,
+                                                    border: 'none',
+                                                    background: active ? '#2563eb' : '#f9fafb',
+                                                    color: active ? '#fff' : '#374151',
+                                                    fontSize: 12,
+                                                    fontWeight: active ? 600 : 500,
+                                                    cursor: 'pointer',
+                                                }}
+                                            >
+                                                {isEn ? MONTHS_EN[m].slice(0, 3) : `Tháng ${m + 1}`}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            ) : pickerView === 'year' ? (
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, padding: '6px 0' }}>
+                                    {Array.from({ length: 12 }, (_, i) => new Date().getFullYear() - 11 + i).map((y) => {
+                                        const active = y === viewYear;
+                                        return (
+                                            <button
+                                                key={y}
+                                                type="button"
+                                                onClick={() => {
+                                                    setViewDate((d) => d.year(y));
+                                                    setPickerView('day');
+                                                }}
+                                                style={{
+                                                    padding: '8px 4px',
+                                                    borderRadius: 6,
+                                                    border: 'none',
+                                                    background: active ? '#2563eb' : '#f9fafb',
+                                                    color: active ? '#fff' : '#374151',
+                                                    fontSize: 12,
+                                                    fontWeight: active ? 600 : 500,
+                                                    cursor: 'pointer',
+                                                }}
+                                            >
+                                                {y}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="iky-drp__weekdays">
+                                        {weekdays.map((wd) => (
+                                            <div key={wd} className="iky-drp__weekday">
+                                                {wd}
+                                            </div>
+                                        ))}
                                     </div>
-                                ))}
-                            </div>
 
-                            <div className="iky-drp__days">
-                                {calendarDays.map(({ date, outside }, idx) => {
-                                    const isStart = startVal && date.isSame(startVal, 'day');
-                                    const isEnd = endVal && date.isSame(endVal, 'day');
-                                    const isInRange =
-                                        startVal &&
-                                        endVal &&
-                                        date.isAfter(startVal, 'day') &&
-                                        date.isBefore(endVal, 'day');
+                                    <div className="iky-drp__days">
+                                        {calendarDays.map(({ date, outside }, idx) => {
+                                            const isFuture = date.isAfter(dayjs(), 'day');
+                                            const isStart = startVal && date.isSame(startVal, 'day');
+                                            const isEnd = endVal && date.isSame(endVal, 'day');
+                                            const isInRange =
+                                                startVal &&
+                                                endVal &&
+                                                date.isAfter(startVal, 'day') &&
+                                                date.isBefore(endVal, 'day');
 
-                                    return (
-                                        <button
-                                            key={idx}
-                                            type="button"
-                                            onClick={() => handlePickDay(date)}
-                                            className={`iky-drp__day ${
-                                                outside ? 'iky-drp__day--outside' : ''
-                                            } ${isInRange ? 'iky-drp__day--in-range' : ''} ${
-                                                isStart || isEnd ? 'iky-drp__day--selected' : ''
-                                            }`}
-                                        >
-                                            {date.date()}
-                                        </button>
-                                    );
-                                })}
-                            </div>
+                                            return (
+                                                <button
+                                                    key={idx}
+                                                    type="button"
+                                                    disabled={isFuture}
+                                                    onClick={() => !isFuture && handlePickDay(date)}
+                                                    className={`iky-drp__day ${
+                                                        outside ? 'iky-drp__day--outside' : ''
+                                                    } ${isInRange ? 'iky-drp__day--in-range' : ''} ${
+                                                        isStart || isEnd ? 'iky-drp__day--selected' : ''
+                                                    }`}
+                                                    style={isFuture ? { opacity: 0.35, cursor: 'not-allowed' } : undefined}
+                                                >
+                                                    {date.date()}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </>
+                            )}
                         </div>
 
                         {showTime && (
