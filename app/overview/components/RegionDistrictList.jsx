@@ -19,6 +19,7 @@ export default function RegionDistrictList({
     onSearchChange,
     onToggleAllProv,
     onToggleDist,
+    isMerged2025 = false,
     isEn = false,
 }) {
     const t = (vi, en) => (isEn ? en : vi);
@@ -27,7 +28,9 @@ export default function RegionDistrictList({
         return (
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontSize: 12.5, gap: 8, padding: 24, textAlign: 'center' }}>
                 <MapPin size={28} color="#cbd5e1" strokeWidth={1.5} />
-                {t('Click vào tỉnh để chọn quận/huyện', 'Click province to select district')}
+                {isMerged2025
+                    ? t('Click vào tỉnh để chọn phường/xã', 'Click province to select ward')
+                    : t('Click vào tỉnh để chọn quận/huyện', 'Click province to select district')}
             </div>
         );
     }
@@ -45,7 +48,7 @@ export default function RegionDistrictList({
                 <input
                     value={searchValue}
                     onChange={(e) => onSearchChange(e.target.value)}
-                    placeholder={t('Tìm quận/huyện…', 'Search district…')}
+                    placeholder={isMerged2025 ? t('Tìm phường/xã…', 'Search ward…') : t('Tìm quận/huyện…', 'Search district…')}
                     style={{ width: '100%', border: '1px solid #e2e8f0', borderRadius: 6, padding: '4px 8px', fontSize: 11.5, outline: 'none', color: '#334155', boxSizing: 'border-box' }}
                 />
             </div>

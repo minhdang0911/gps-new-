@@ -20,7 +20,8 @@ import './map.css';
 import './overview.css';
 
 export default function OverviewPage() {
-    const data = useOverviewData();
+    const [isMerged2025, setIsMerged2025] = useState(false);
+    const data = useOverviewData({ isMerged2025 });
     const {
         devices, cruiseByImei, provinces, loading, refreshing, lastUpdated,
         mapFilter, toggleFilter, expDateFilter, expStatusFilter, applyExpMapFilter,
@@ -114,6 +115,8 @@ export default function OverviewPage() {
                 </div>
 
                 <OverviewHeaderActions
+                    isMerged2025={isMerged2025}
+                    setIsMerged2025={setIsMerged2025}
                     isAdmin={isAdmin}
                     distributorOptions={distributorOptions}
                     distributorFilter={distributorFilter}
@@ -200,11 +203,14 @@ export default function OverviewPage() {
                     displayTotal={displayTotal}
                     loading={loading}
                     isEn={isEn}
+                    isMerged2025={isMerged2025}
+                    setIsMerged2025={setIsMerged2025}
                 />
 
                 <div className="ov-map-body" style={{ height: fullscreen ? '100%' : (viewMode === 'table' ? 620 : mapHeight) }}>
                     {viewMode === 'map' ? (
                         <VietnamMapDrillDown
+                            isMerged2025={isMerged2025}
                             devices={displayDevices}
                             cruiseByImei={cruiseByImei}
                             height={fullscreen ? '100%' : mapHeight}

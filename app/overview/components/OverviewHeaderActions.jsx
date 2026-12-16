@@ -29,6 +29,8 @@ export default function OverviewHeaderActions({
     onExport,
     onRefresh,
     isEn,
+    isMerged2025 = false,
+    setIsMerged2025,
 }) {
     const t = (vi, en) => (isEn ? en : vi);
 
@@ -43,6 +45,8 @@ export default function OverviewHeaderActions({
                 />
             )}
             <RegionFilterPanel
+                isMerged2025={isMerged2025}
+                setIsMerged2025={setIsMerged2025}
                 key={regionResetKey}
                 provinces={provinces}
                 devices={devices}

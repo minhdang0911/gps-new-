@@ -29,7 +29,7 @@
 
 /* ===== Province name label inside map ===== */
 .vn-prov-label {
-    font-size: 10px;
+    font-size: var(--vn-prov-font-size, 8.5px);
     font-weight: 600;
     color: #64748b;
     text-align: center;
@@ -43,6 +43,12 @@
 .marker-cluster-medium,
 .marker-cluster-large {
     background: transparent;
+}
+
+.leaflet-marker-icon:not(.vn-prov-label) > div {
+    transform: scale(var(--vn-cluster-scale, 1));
+    transform-origin: center center;
+    transition: transform 0.15s ease;
 }
 
 .marker-cluster div {

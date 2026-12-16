@@ -29,6 +29,8 @@ export default function OverviewMapCardHeader({
     displayTotal,
     loading,
     isEn,
+    isMerged2025 = false,
+    setIsMerged2025,
 }) {
     const t = (vi, en) => (isEn ? en : vi);
 
@@ -88,11 +90,59 @@ export default function OverviewMapCardHeader({
                 </div>
             )}
 
+            {viewMode === 'map' && setIsMerged2025 && (
+                <div
+                    style={{
+                        marginLeft: 'auto',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        padding: 2,
+                        borderRadius: 7,
+                        border: '1px solid #e2e8f0',
+                        background: '#f8fafc',
+                        gap: 2,
+                    }}
+                >
+                    <button
+                        type="button"
+                        onClick={() => setIsMerged2025(false)}
+                        style={{
+                            padding: '4px 10px',
+                            borderRadius: 5,
+                            border: 'none',
+                            fontSize: 12,
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            background: !isMerged2025 ? '#2563eb' : 'transparent',
+                            color: !isMerged2025 ? '#ffffff' : '#475569',
+                        }}
+                    >
+                        {isEn ? 'Before the restructuring (63)' : 'Trước sáp nhập (63)'}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setIsMerged2025(true)}
+                        style={{
+                            padding: '4px 10px',
+                            borderRadius: 5,
+                            border: 'none',
+                            fontSize: 12,
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            background: isMerged2025 ? '#2563eb' : 'transparent',
+                            color: isMerged2025 ? '#ffffff' : '#475569',
+                        }}
+                    >
+                        {isEn ? 'After the restructuring (34)' : 'Sau sáp nhập (34)'}
+                    </button>
+                </div>
+            )}
+
             <button
                 onClick={toggleFullscreen}
                 className="ov-refresh-btn"
                 style={{
-                    marginLeft: 'auto', padding: '0 12px', height: 32, fontSize: 12,
+                    marginLeft: viewMode === 'map' && setIsMerged2025 ? 8 : 'auto', padding: '0 12px', height: 32, fontSize: 12,
                     display: 'flex', alignItems: 'center', gap: 6, borderColor: '#cbd5e1', borderRadius: 6, cursor: 'pointer',
                 }}
                 title={fullscreen ? t('Thoát toàn màn hình', 'Exit Fullscreen') : t('Toàn màn hình', 'Fullscreen')}

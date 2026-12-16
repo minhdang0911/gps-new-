@@ -8,9 +8,10 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import { getDevices } from '../../lib/api/devices';
+import { mergeProvincesList2025 } from '../util/mergeProvinces2025';
 import {
     getSharedPaygpsExpMap,
-    getCachedPaygpsExpMap,
+    getCachedPaygpsExpMap, 
 } from '../../lib/api/paygps';
 import { getCachedDevices, setCachedDevices, subscribeDevicesSync } from '../../util/deviceCache';
 import api from '../../lib/api/axios';
@@ -41,7 +42,7 @@ function getCachedCruiseMap() {
     }
 }
 
-export function useOverviewData() {
+export function useOverviewData({ isMerged2025 = false } = {}) {
     const [devices, setDevices] = useState(() => getCachedDevices());
     const [expByImei, setExpByImei] = useState(() => getCachedPaygpsExpMap());
     const [cruiseByImei, setCruiseByImei] = useState(() => getCachedCruiseMap());
@@ -261,9 +262,14 @@ export function useOverviewData() {
         return filteredByMap.filter((d) => d.distributor_id?._id === distributorFilter);
     }, [filteredByMap, distributorFilter]);
 
+    const activeProvinces = useMemo(
+        () => (isMerged2025 ? mergeProvincesList2025(provinces) : provinces),
+        [isMerged2025, provinces]
+    );
+
     const regionFilteredDevices = useMemo(
-        () => filterDevicesByRegion(filteredByDistributor, regionFilter, provinces, cruiseByImei),
-        [filteredByDistributor, regionFilter, provinces, cruiseByImei, spatialReady]
+        () => filterDevicesByRegion(filteredByDistributor, regionFilter, activeProvinces, cruiseByImei),
+        [filteredByDistributor, regionFilter, activeProvinces, cruiseByImei, spatialReady]
     );
 
     const displayDevices = regionFilter?.checkedProvs?.size ? regionFilteredDevices : filteredByDistributor;
@@ -324,7 +330,7 @@ export function useOverviewData() {
     };
 
     return {
-        devices: devicesWithExp, cruiseByImei, provinces, loading, refreshing, lastUpdated, fullscreen,
+        devices: devicesWithExp, cruiseByImei, provinces: activeProvinces, loading, refreshing, lastUpdated, fullscreen,
         mapFilter, setMapFilter, toggleFilter, expDateFilter, expStatusFilter, applyExpMapFilter,
         distributorFilter, setDistributorFilter,
         regionFilter, setRegionFilter, drillDevices, setDrillDevices, highlightDevice,

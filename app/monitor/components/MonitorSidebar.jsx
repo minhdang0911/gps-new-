@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import DeviceListItem from './DeviceListItem';
 import { getDriverName } from '../util/monitorHelpers';
@@ -40,6 +40,13 @@ export default function MonitorSidebar({
     offlineCount: offlineCountProp,
 }) {
     const [collapsed, setCollapsed] = useState(false);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            window.dispatchEvent(new Event('resize'));
+        }, 60);
+        return () => clearTimeout(timer);
+    }, [collapsed]);
 
     const { onlineCount, offlineCount } = useMemo(() => {
         if (typeof onlineCountProp === 'number' && typeof offlineCountProp === 'number') {

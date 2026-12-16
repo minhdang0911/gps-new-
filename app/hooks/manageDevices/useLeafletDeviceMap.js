@@ -114,9 +114,13 @@ export function useLeafletDeviceMap({
                 <b>${isEn ? 'Vehicle status' : 'Trạng thái xe'}:</b> ${getVehicleStatusText(cruiseInfo)}<br/>
                 <b>${t.battery}:</b> ${batteryInfo?.soc ?? '--'}%
             `,
+                { offset: [0, -18], autoPanPadding: [20, 20] }
             );
-
-            setTimeout(() => map.invalidateSize(), 200);
+            mk.openPopup();
+            setTimeout(() => {
+                map.invalidateSize();
+                map.panBy([0, -55], { animate: false });
+            }, 200);
         };
 
         // vào detail hoặc đổi xe -> destroy rồi init lại

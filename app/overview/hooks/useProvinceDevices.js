@@ -7,6 +7,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { loadVnGeoJson } from '../util/vnGeoCache';
+import { mergeProvinceGroups2025 } from '../util/mergeProvinces2025';
 
 const PROVINCE_API = 'https://esgoo.net/api-tinhthanh/1/0.htm';
 const PROVINCES_CACHE_KEY = 'iky_provinces_cache';
@@ -77,7 +78,7 @@ function prepareGeoFeatures(rawFeatures, provMap) {
     });
 }
 
-export function useProvinceDevices(devices = [], cruiseByImei = {}) {
+export function useProvinceDevices(devices = [], cruiseByImei = {}, isMerged2025 = false) {
     const [provinces, setProvinces] = useState([]);
     const [geoLoaded, setGeoLoaded] = useState(() => !!_cachedPreparedGeo);
 
@@ -180,5 +181,15 @@ export function useProvinceDevices(devices = [], cruiseByImei = {}) {
         return groups;
     }, [provinces, devices, cruiseByImei, geoLoaded]);
 
-    return { provinces, provinceGroups };
+    const finalGroups = useMemo(
+        () => (isMerged2025 ? mergeProvinceGroups2025(provinceGroups) : provinceGroups),
+        [isMerged2025, provinceGroups]
+    );
+
+    const finalProvinces = useMemo(
+        () => (isMerged2025 ? Object.values(finalGroups).map((g) => g.province) : provinces),
+        [isMerged2025, finalGroups, provinces]
+    );
+
+    return { provinces: finalProvinces, provinceGroups: finalGroups };
 }

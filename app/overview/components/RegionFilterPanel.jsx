@@ -12,6 +12,9 @@ import { getCachedSpatialIndexSync } from '../../lib/spatial/spatialLoader';
 import { loadDistrictGeoJson } from '../../util/geoDistrict';
 import { resolvePointRegion } from '../util/overviewRegionFilter';
 import { exportByRegion } from '../useOverviewExcel';
+import * as turf from '@turf/turf';
+import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
+import { getProvinceCode2025 } from '../util/mergeProvinces2025';
 import RegionFilterTrigger from './RegionFilterTrigger';
 import RegionProvinceList from './RegionProvinceList';
 import RegionDistrictList from './RegionDistrictList';
@@ -32,6 +35,8 @@ export default function RegionFilterPanel({
     onApply,
     disabled = false,
     isEn = false,
+    isMerged2025 = false,
+    setIsMerged2025,
 }) {
     const t = (vi, en) => (isEn ? en : vi);
     const [open, setOpen] = useState(false);
@@ -64,20 +69,56 @@ export default function RegionFilterPanel({
 
     const deviceCountByProv = useMemo(() => {
         if (!provinces.length) return {};
-        const counts = {};
-        Object.values(cruiseByImei).forEach((cruise) => {
+        const rawCounts = {};
+        devices.forEach((d) => {
+            const cruise = cruiseByImei[d.imei];
             if (cruise?.lat == null || cruise?.lon == null) return;
             const { provinceId } = resolvePointRegion(cruise.lat, cruise.lon, provinces);
-            if (provinceId) counts[provinceId] = (counts[provinceId] || 0) + 1;
+            if (provinceId) rawCounts[provinceId] = (rawCounts[provinceId] || 0) + 1;
         });
-        return counts;
-    }, [provinces, cruiseByImei, spatialReady]);
+        if (!isMerged2025) return rawCounts;
+        const mergedCounts = {};
+        provinces.forEach((p) => {
+            const ids = Array.isArray(p.origIds) && p.origIds.length ? p.origIds : [p.id];
+            mergedCounts[p.id] = ids.reduce((sum, id) => sum + (rawCounts[id] || 0), 0);
+        });
+        return mergedCounts;
+    }, [provinces, cruiseByImei, spatialReady, isMerged2025]);
+
+    const distCacheKey = useCallback((provId) => `${isMerged2025 ? '2025_' : ''}${provId}`, [isMerged2025]);
 
     const districtDeviceCounts = useMemo(() => {
         if (!hoveredProv || !spatialReady) return {};
-        const dists = districtCache[hoveredProv.id];
+        const dists = districtCache[distCacheKey(hoveredProv.id)];
         if (!dists?.length) return {};
         const counts = {};
+        if (isMerged2025 && dists[0]?._feature) {
+            const targetIds = new Set((hoveredProv.origIds?.length ? hoveredProv.origIds : [hoveredProv.id]).map(String));
+            const featuresWithBbox = dists.map((d) => ({
+                id: d.id,
+                f: d._feature,
+                bbox: d._feature._bbox || (d._feature._bbox = turf.bbox(d._feature)),
+            }));
+            Object.values(cruiseByImei).forEach((cruise) => {
+                if (cruise?.lat == null || cruise?.lon == null) return;
+                const { provinceId } = resolvePointRegion(cruise.lat, cruise.lon, provinces, []);
+                if (!targetIds.has(String(provinceId))) return;
+                const lat = Number(cruise.lat);
+                const lon = Number(cruise.lon);
+                const pt = turf.point([lon, lat]);
+                for (let i = 0; i < featuresWithBbox.length; i++) {
+                    const { id, f, bbox } = featuresWithBbox[i];
+                    if (lon < bbox[0] || lon > bbox[2] || lat < bbox[1] || lat > bbox[3]) continue;
+                    try {
+                        if (booleanPointInPolygon(pt, f)) {
+                            counts[id] = (counts[id] || 0) + 1;
+                            break;
+                        }
+                    } catch { /* ignore */ }
+                }
+            });
+            return counts;
+        }
         const hoveredId = String(hoveredProv.id);
         Object.values(cruiseByImei).forEach((cruise) => {
             if (cruise?.lat == null || cruise?.lon == null) return;
@@ -86,17 +127,38 @@ export default function RegionFilterPanel({
             if (districtId) counts[districtId] = (counts[districtId] || 0) + 1;
         });
         return counts;
-    }, [hoveredProv, districtCache, cruiseByImei, provinces, spatialReady]);
+    }, [hoveredProv, districtCache, distCacheKey, isMerged2025, cruiseByImei, provinces, spatialReady]);
 
     const handleHoverProv = async (prov) => {
         setHoveredProv(prov);
         setDistSearch('');
-        if (!districtCache[prov.id]) {
+        const key = distCacheKey(prov.id);
+        if (!districtCache[key]) {
             setLoadingDist(true);
             try {
-                const res = await fetch(DISTRICT_API(prov.id));
-                const data = await res.json();
-                setDistrictCache((prev) => ({ ...prev, [prov.id]: data.data || [] }));
+                if (isMerged2025) {
+                    const code = getProvinceCode2025(prov.full_name || prov.name || prov.id);
+                    if (code) {
+                        const cache = (window.__vn34WardsCache ||= {});
+                        let geo = cache[code];
+                        if (!geo) {
+                            const res = await fetch(`https://tinhthanhpho.com/data/wards-${code}.geojson`);
+                            geo = await res.json();
+                            cache[code] = geo;
+                        }
+                        const wards = (geo?.features || []).map((f, idx) => {
+                            const props = f.properties || {};
+                            const name = props.ten_xa || props.full_name || props.name || `Phường/Xã ${idx + 1}`;
+                            const id = String(props.ma_xa || props.code || name);
+                            return { id, full_name: name, name, _feature: f };
+                        });
+                        setDistrictCache((prev) => ({ ...prev, [key]: wards }));
+                    }
+                } else {
+                    const res = await fetch(DISTRICT_API(prov.id));
+                    const data = await res.json();
+                    setDistrictCache((prev) => ({ ...prev, [key]: data.data || [] }));
+                }
             } catch (e) {
                 console.error(e);
             } finally {
@@ -202,6 +264,44 @@ export default function RegionFilterPanel({
                             <X size={16} />
                         </button>
                     </div>
+                    {setIsMerged2025 && (
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 12,
+                                padding: '8px 14px',
+                                borderBottom: '1px solid #f1f5f9',
+                                background: '#f8fafc',
+                                fontSize: 12,
+                            }}
+                        >
+                            <span style={{ color: '#64748b', fontWeight: 500 }}>
+                                {t('Tìm theo:', 'Search by:')}
+                            </span>
+                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer', color: !isMerged2025 ? '#0f172a' : '#64748b', fontWeight: !isMerged2025 ? 600 : 400 }}>
+                                <input
+                                    type="radio"
+                                    name="ov-region-mode"
+                                    checked={!isMerged2025}
+                                    onChange={() => setIsMerged2025(false)}
+                                />
+                                <span>{t('Tỉnh, Quận/huyện cũ', 'Old Province, District')}</span>
+                            </label>
+                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer', color: isMerged2025 ? '#0f172a' : '#64748b', fontWeight: isMerged2025 ? 600 : 400 }}>
+                                <input
+                                    type="radio"
+                                    name="ov-region-mode"
+                                    checked={isMerged2025}
+                                    onChange={() => setIsMerged2025(true)}
+                                />
+                                <span>{t('Tỉnh, Phường/xã sau 1/7/2025', 'New Province, Ward (2025)')}</span>
+                                <span style={{ padding: '1px 6px', borderRadius: 999, background: '#2563eb', color: '#fff', fontSize: 10, fontWeight: 600 }}>
+                                    {t('Mới', 'New')}
+                                </span>
+                            </label>
+                        </div>
+                    )}
 
                     <div className="ov-region-body">
                         <RegionProvinceList
@@ -218,7 +318,7 @@ export default function RegionFilterPanel({
                         />
                         <RegionDistrictList
                             hoveredProv={hoveredProv}
-                            districts={districtCache[hoveredProv?.id] || []}
+                            districts={hoveredProv ? (districtCache[distCacheKey(hoveredProv.id)] || []) : []}
                             checkedProvs={checkedProvs}
                             checkedDists={checkedDists}
                             districtDeviceCounts={districtDeviceCounts}
@@ -227,6 +327,7 @@ export default function RegionFilterPanel({
                             onSearchChange={setDistSearch}
                             onToggleAllProv={() => { toggleProv(hoveredProv.id); setCheckedDists((prev) => ({ ...prev, [hoveredProv.id]: new Set() })); }}
                             onToggleDist={toggleDist}
+                            isMerged2025={isMerged2025}
                             isEn={isEn}
                         />
                     </div>

@@ -22,8 +22,13 @@ export default function RegionProvinceList({
 }) {
     const t = (vi, en) => (isEn ? en : vi);
 
+    const q = searchValue.trim().toLowerCase();
     const filteredProvs = provinces
-        .filter((p) => !searchValue || p.full_name.toLowerCase().includes(searchValue.toLowerCase()))
+        .filter((p) => {
+            if (!q) return true;
+            if (p.full_name.toLowerCase().includes(q)) return true;
+            return Array.isArray(p.mergedFromNames) && p.mergedFromNames.some((n) => n.toLowerCase().includes(q));
+        })
         .sort((a, b) => (deviceCountByProv[b.id] || 0) - (deviceCountByProv[a.id] || 0));
 
     return (
@@ -63,9 +68,16 @@ export default function RegionProvinceList({
                                 onChange={() => {}}
                                 style={{ accentColor: '#0f766e', cursor: 'pointer', flexShrink: 0, pointerEvents: 'none' }}
                             />
-                            <span style={{ fontSize: 12, color: isHov || isChk ? '#0f766e' : '#334155', fontWeight: isChk || isHov ? 600 : 400, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                {prov.full_name}
-                            </span>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ fontSize: 12, color: isHov || isChk ? '#0f766e' : '#334155', fontWeight: isChk || isHov ? 600 : 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {prov.full_name}
+                                </div>
+                                {Array.isArray(prov.mergedFromNames) && prov.mergedFromNames.length > 0 && (
+                                    <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 1 }}>
+                                        {prov.mergedFromNames.join(', ')}
+                                    </div>
+                                )}
+                            </div>
                             {devCount > 0 && (
                                 <span style={{ fontSize: 10, color: isChk ? '#0f766e' : '#94a3b8', fontWeight: 600, flexShrink: 0 }}>
                                     ({devCount})

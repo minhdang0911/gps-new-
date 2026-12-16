@@ -7,6 +7,10 @@
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useLeafletOverviewMap } from './hooks/useLeafletOverviewMap';
+import { getProvinceCode2025 } from './util/mergeProvinces2025';
+import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
+import * as turf from '@turf/turf';
+import { mergeProvinceGroups2025 } from './util/mergeProvinces2025';
 import { useProvinceDevices } from './hooks/useProvinceDevices';
 import { useSpatialDistrict } from '../lib/spatial/useSpatialDistrict';
 import DevicePopup from './components/DevicePopup';
@@ -25,14 +29,26 @@ export default function VietnamMapDrillDown({
     highlightDevice = null,
     onDrillChange = null,
     isEn = false,
+    isMerged2025 = false,
 }) {
     const mapContainerRef = useRef(null);
     const [level, setLevel] = useState('province');
     const {
-        L, leafletMap, markersLayer, isMobile, showTileLayer, hideTileLayer, fitToVietnam, focusProvince,
-    } = useLeafletOverviewMap(mapContainerRef, { fullscreen, isProvinceRoot: level === 'province' && !forceAllDevices });
+        L, leafletMap, markersLayer, isMobile, showTileLayer, hideTileLayer, fitToVietnam, focusProvince, updateChoropleth,
+    } = useLeafletOverviewMap(mapContainerRef, { fullscreen, isProvinceRoot: level === 'province' && !forceAllDevices, isMerged2025 });
 
-    const { provinces, provinceGroups } = useProvinceDevices(devices, cruiseByImei);
+    const { provinces, provinceGroups } = useProvinceDevices(devices, cruiseByImei, isMerged2025);
+
+    useEffect(() => {
+        if (!updateChoropleth) return;
+        const list = Object.entries(provinceGroups || {}).map(([name, g]) => ({
+            name,
+            total: g?.total || 0,
+            online: g?.online || 0,
+            offline: g?.offline || 0,
+        }));
+        updateChoropleth(list, level === 'province' && !forceAllDevices);
+    }, [updateChoropleth, provinceGroups, level, forceAllDevices, isMerged2025, leafletMap]);
     const { initSpatialIndex, groupProvinceVehicles } = useSpatialDistrict();
     const lastFittedProvinceIdRef = useRef(null);
     const wasForceAllRef = useRef(false);
@@ -46,10 +62,112 @@ export default function VietnamMapDrillDown({
         [selectedProvince, provinceGroups]
     );
 
+    const [wardsGeo2025, setWardsGeo2025] = useState(null);
+
+    useEffect(() => {
+        if (!isMerged2025 || !selectedProvince) {
+            setWardsGeo2025(null);
+            return;
+        }
+        const code = getProvinceCode2025(selectedProvince.full_name || selectedProvince.name || selectedProvince.id);
+        if (!code) {
+            setWardsGeo2025(null);
+            return;
+        }
+        const cache = (window.__vn34WardsCache ||= {});
+        if (cache[code]) {
+            setWardsGeo2025(cache[code]);
+            return;
+        }
+        let cancelled = false;
+        fetch(`https://tinhthanhpho.com/data/wards-${code}.geojson`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((data) => {
+                if (data) cache[code] = data;
+                if (!cancelled) setWardsGeo2025(data);
+            })
+            .catch(() => {
+                if (!cancelled) setWardsGeo2025(null);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [isMerged2025, selectedProvince]);
+
+    useEffect(() => {
+        setSelectedProvince(null);
+        setSelectedDistrict(null);
+        setLevel('province');
+        hideTileLayer?.();
+        fitToVietnam?.(true);
+    }, [isMerged2025]);
+
     const districtGroups = useMemo(() => {
         if (!selectedProvince || !devices.length) return {};
-        return groupProvinceVehicles(provinceDevices, cruiseByImei, selectedProvince.id);
-    }, [selectedProvince, provinceDevices, devices.length, cruiseByImei, groupProvinceVehicles]);
+        if (isMerged2025 && wardsGeo2025?.features?.length) {
+            const groups = {};
+            const featuresWithBbox = wardsGeo2025.features.map((f) => ({
+                f,
+                bbox: f._bbox || (f._bbox = turf.bbox(f)),
+            }));
+            provinceDevices.forEach((d) => {
+                const cruise = cruiseByImei[d.imei];
+                const lat = Number(cruise?.lat);
+                const lon = Number(cruise?.lon);
+                if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+                const pt = turf.point([lon, lat]);
+                let matched = null;
+                for (let i = 0; i < featuresWithBbox.length; i++) {
+                    const { f, bbox } = featuresWithBbox[i];
+                    if (lon < bbox[0] || lon > bbox[2] || lat < bbox[1] || lat > bbox[3]) continue;
+                    try {
+                        if (booleanPointInPolygon(pt, f)) {
+                            matched = f;
+                            break;
+                        }
+                    } catch {
+                        // ignore
+                    }
+                }
+                const props = matched?.properties || {};
+                const wid = props.code || props.name || 'other';
+                const wname = props.name || (isEn ? 'Other' : 'Khác');
+                if (!groups[wid]) {
+                    let cLat = lat;
+                    let cLon = lon;
+                    if (matched) {
+                        try {
+                            const c = turf.centerOfMass(matched);
+                            [cLon, cLat] = c.geometry.coordinates;
+                        } catch {
+                            // fallback
+                        }
+                    }
+                    groups[wid] = {
+                        district: {
+                            id: wid,
+                            name: wname,
+                            full_name: wname,
+                            latitude: cLat,
+                            longitude: cLon,
+                        },
+                        items: [],
+                    };
+                }
+                groups[wid].items.push({ device: d, cruise });
+            });
+            return groups;
+        }
+        const ids = Array.isArray(selectedProvince.origIds) && selectedProvince.origIds.length
+            ? selectedProvince.origIds
+            : [selectedProvince.id];
+        const combined = {};
+        ids.forEach((pid) => {
+            const grp = groupProvinceVehicles(provinceDevices, cruiseByImei, pid);
+            Object.assign(combined, grp);
+        });
+        return combined;
+    }, [selectedProvince, provinceDevices, devices.length, cruiseByImei, groupProvinceVehicles, isMerged2025, wardsGeo2025, isEn]);
 
     const activeDistrictDevices = useMemo(() => {
         if (!selectedDistrict || !selectedProvince) return [];

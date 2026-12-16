@@ -21,13 +21,34 @@ const fitVietnamViewport = (map, bounds, width, animate = false) => {
     });
 };
 
-export function useLeafletOverviewMap(mapContainerRef, { fullscreen = false, isProvinceRoot = true } = {}) {
+const getChoroplethStyle = (count) => {
+    if (!count || count <= 0) return { color: '#93c5fd', weight: 1, fillColor: '#eff6ff', fillOpacity: 0.45 };
+    if (count < 5) return { color: '#60a5fa', weight: 1, fillColor: '#bfdbfe', fillOpacity: 0.6 };
+    if (count < 30) return { color: '#3b82f6', weight: 1.1, fillColor: '#60a5fa', fillOpacity: 0.65 };
+    if (count < 100) return { color: '#2563eb', weight: 1.2, fillColor: '#3b82f6', fillOpacity: 0.72 };
+    if (count < 300) return { color: '#1d4ed8', weight: 1.3, fillColor: '#2563eb', fillOpacity: 0.78 };
+    return { color: '#1e40af', weight: 1.4, fillColor: '#1d4ed8', fillOpacity: 0.85 };
+};
+
+const normGeoName = (s = '') =>
+    String(s)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .toLowerCase()
+        .replace(/^(tinh|thanh pho|tp\.?)\s*/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+export function useLeafletOverviewMap(mapContainerRef, { fullscreen = false, isProvinceRoot = true, isMerged2025 = false } = {}) {
     const [L, setL] = useState(null);
     const leafletLibRef = useRef(null);
     const leafletMapRef = useRef(null);
     const markersLayerRef = useRef(null);
     const labelsLayerRef = useRef(null);
     const geoLayerRef = useRef(null);
+    const latestChoroplethRef = useRef(null);
     const maskLayerRef = useRef(null);
     const tileLayerRef = useRef(null);
     const [containerWidth, setContainerWidth] = useState(800);
@@ -79,6 +100,7 @@ export function useLeafletOverviewMap(mapContainerRef, { fullscreen = false, isP
             }
 
             const map = Lf.map(mapContainerRef.current, {
+                preferCanvas: true,
                 center: [16.5, 107.5],
                 zoom: 6,
                 minZoom: 4,
@@ -113,6 +135,34 @@ export function useLeafletOverviewMap(mapContainerRef, { fullscreen = false, isP
             maskLayerRef.current = Lf.layerGroup().addTo(map);
             markersLayerRef.current = Lf.layerGroup().addTo(map);
             labelsLayerRef.current = Lf.layerGroup().addTo(map);
+            const islandGroup = Lf.layerGroup().addTo(map);
+            [
+                { name: 'Hoàng Sa (Đà Nẵng)', lat: 16.5, lng: 112.0 },
+                { name: 'Trường Sa (Khánh Hòa)', lat: 10.0, lng: 113.8 },
+            ].forEach((isl) => {
+                Lf.marker([isl.lat, isl.lng], {
+                    icon: Lf.divIcon({
+                        className: 'vn-prov-label',
+                        html: isl.name,
+                        iconSize: [160, 16],
+                        iconAnchor: [80, 8],
+                    }),
+                    interactive: false,
+                    keyboard: false,
+                    zIndexOffset: 500,
+                }).addTo(islandGroup);
+            });
+            const syncLabelFontSize = () => {
+                if (!map || map._removed) return;
+                const z = map.getZoom();
+                const size = z < 6.5 ? '8px' : z < 8 ? '10px' : '12px';
+                const scale = z < 6.5 ? '0.5' : z < 8 ? '0.75' : '1';
+                const container = map.getContainer();
+                container?.style?.setProperty('--vn-prov-font-size', size);
+                container?.style?.setProperty('--vn-cluster-scale', scale);
+            };
+            map.on('zoomend', syncLabelFontSize);
+            syncLabelFontSize();
 
             setTimeout(() => {
                 if (!isCancelled && map && !map._removed) {
@@ -136,16 +186,34 @@ export function useLeafletOverviewMap(mapContainerRef, { fullscreen = false, isP
 
             // Nạp hình thể Việt Nam (vn_geo.json: 63 tỉnh thành)
             try {
-                const vnGeoData = getCachedVnGeoSync() || (await loadVnGeoJson());
+                const vnGeoData = isMerged2025
+                    ? (window.__vn34GeoCache ||= await fetch('/geojson/vietnam34.geojson').then((r) => r.json()))
+                    : (getCachedVnGeoSync() || (await loadVnGeoJson()));
 
                 if (!isCancelled && map && !map._removed) {
                     if (labelsLayerRef.current) labelsLayerRef.current.clearLayers();
 
                     geoLayerRef.current = Lf.geoJSON(vnGeoData, {
                         style: { color: '#60a5fa', weight: 1, fillColor: '#dbeafe', fillOpacity: 0.5 },
-                        interactive: false,
+                        interactive: true,
                         onEachFeature: (feature, layer) => {
+                            layer.on('mouseover', () => {
+                                const base = layer._choroplethStyle;
+                                layer.setStyle({
+                                    weight: 2.5,
+                                    color: '#1e3a8a',
+                                    fillColor: base ? base.fillColor : '#93c5fd',
+                                    fillOpacity: base ? Math.min(0.95, (base.fillOpacity || 0.7) + 0.15) : 0.72,
+                                });
+                                layer.bringToFront?.();
+                            });
+                            layer.on('mouseout', () => {
+                                if (layer._choroplethStyle) layer.setStyle(layer._choroplethStyle);
+                                else geoLayerRef.current?.resetStyle?.(layer);
+                            });
                             const name = feature.properties?.oldName || feature.properties?.name || '';
+                            const lower = name.toLowerCase();
+                            if (lower.includes('hoàng sa') || lower.includes('trường sa')) return;
                             let labelLat, labelLng;
                             try {
                                 const pt = turf.pointOnFeature(feature);
@@ -170,6 +238,9 @@ export function useLeafletOverviewMap(mapContainerRef, { fullscreen = false, isP
                             labelsLayerRef.current.addLayer(labelMarker);
                         },
                     }).addTo(map);
+                    if (latestChoroplethRef.current) {
+                        updateChoropleth(latestChoroplethRef.current.zones, latestChoroplethRef.current.active);
+                    }
 
                     fitVietnamViewport(map, geoLayerRef.current.getBounds(), containerWidthRef.current, false);
 
@@ -276,6 +347,116 @@ export function useLeafletOverviewMap(mapContainerRef, { fullscreen = false, isP
         }
     }, []);
 
+    // Cập nhật ranh giới 63 / 34 tỉnh mượt mà khi toggle mà không khởi tạo lại map
+    useEffect(() => {
+        const map = leafletMapRef.current;
+        const Lf = leafletLibRef.current;
+        if (!map || map._removed || !Lf) return;
+
+        let cancelled = false;
+        (async () => {
+            try {
+                const vnGeoData = isMerged2025
+                    ? (window.__vn34GeoCache ||= await fetch('/geojson/vietnam34.geojson').then((r) => r.json()))
+                    : (getCachedVnGeoSync() || (await loadVnGeoJson()));
+                if (cancelled || !leafletMapRef.current || leafletMapRef.current._removed) return;
+
+                if (geoLayerRef.current) {
+                    map.removeLayer(geoLayerRef.current);
+                    geoLayerRef.current = null;
+                }
+                if (labelsLayerRef.current) {
+                    labelsLayerRef.current.clearLayers();
+                }
+
+                geoLayerRef.current = Lf.geoJSON(vnGeoData, {
+                    style: { color: '#3b82f6', weight: 1, fillColor: '#dbeafe', fillOpacity: 0.45 },
+                    interactive: true,
+                    onEachFeature: (feature, layer) => {
+                        layer.on('mouseover', () => {
+                            const base = layer._choroplethStyle;
+                            layer.setStyle({
+                                weight: 2.5,
+                                color: '#1e3a8a',
+                                fillColor: base ? base.fillColor : '#93c5fd',
+                                fillOpacity: base ? Math.min(0.95, (base.fillOpacity || 0.7) + 0.15) : 0.72,
+                            });
+                            layer.bringToFront?.();
+                        });
+                        layer.on('mouseout', () => {
+                            geoLayerRef.current?.resetStyle?.(layer);
+                        });
+                        const name =
+                            feature.properties?.ten_tinh ||
+                            feature.properties?.oldName ||
+                            feature.properties?.name ||
+                            feature.properties?.Name ||
+                            feature.properties?.NAME_1 ||
+                            '';
+                        if (!name) return;
+                        const lower = name.toLowerCase();
+                        if (lower.includes('hoàng sa') || lower.includes('trường sa')) return;
+                        let labelLat, labelLng;
+                        const LABEL_OVERRIDES = isMerged2025
+                            ? {
+                                  'TP. Hồ Chí Minh': [10.82, 106.72],
+                                  'Tây Ninh': [10.80, 106.15],
+                              }
+                            : {};
+                        if (LABEL_OVERRIDES[name]) {
+                            [labelLat, labelLng] = LABEL_OVERRIDES[name];
+                        } else {
+                            try {
+                                let targetFeature = feature;
+                                if (feature?.geometry?.type === 'MultiPolygon' && Array.isArray(feature.geometry.coordinates)) {
+                                    let bestPoly = feature.geometry.coordinates[0];
+                                    let bestArea = -1;
+                                    for (const coords of feature.geometry.coordinates) {
+                                        const poly = turf.polygon(coords);
+                                        const area = turf.area(poly);
+                                        if (area > bestArea) {
+                                            bestArea = area;
+                                            bestPoly = coords;
+                                        }
+                                    }
+                                    targetFeature = turf.polygon(bestPoly);
+                                }
+                                const pt = turf.centerOfMass(targetFeature);
+                                [labelLng, labelLat] = pt.geometry.coordinates;
+                            } catch (_) {
+                                const center = layer.getBounds().getCenter();
+                                labelLat = center.lat;
+                                labelLng = center.lng;
+                            }
+                        }
+                        const labelMarker = Lf.marker([labelLat, labelLng], {
+                            icon: Lf.divIcon({
+                                className: 'vn-prov-label',
+                                html: name,
+                                iconSize: [130, 16],
+                                iconAnchor: [65, 8],
+                            }),
+                            interactive: false,
+                            keyboard: false,
+                            zIndexOffset: -1000,
+                        });
+                        labelsLayerRef.current?.addLayer(labelMarker);
+                    },
+                }).addTo(map);
+                geoDataRef.current = vnGeoData;
+                if (latestChoroplethRef.current) {
+                    updateChoropleth(latestChoroplethRef.current.zones, latestChoroplethRef.current.active);
+                }
+            } catch {
+                // ignore
+            }
+        })();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [isMerged2025]);
+
     const fitToVietnam = useCallback((animate = true) => {
         if (leafletMapRef.current && !leafletMapRef.current._removed) {
             const bounds = geoLayerRef.current ? geoLayerRef.current.getBounds() : VIETNAM_BOUNDS;
@@ -299,6 +480,36 @@ export function useLeafletOverviewMap(mapContainerRef, { fullscreen = false, isP
         return () => { clearTimeout(t1); clearTimeout(t2); };
     }, [fullscreen, mapContainerRef, fitToVietnam]);
 
+    const updateChoropleth = useCallback((zones = [], active = true) => {
+        latestChoroplethRef.current = { zones, active };
+        const geoLayer = geoLayerRef.current;
+        if (!geoLayer) return;
+        const countMap = {};
+        let totalAll = 0;
+        (zones || []).forEach((z) => {
+            const c = z.total || 0;
+            totalAll += c;
+            countMap[normGeoName(z.name)] = { count: c, online: z.online || 0, offline: z.offline || 0, name: z.name };
+        });
+        geoLayer.eachLayer((layer) => {
+            const props = layer.feature?.properties || {};
+            const rawName = props.oldName || props.name || props.ten_tinh || props.NAME_1 || '';
+            const info = active ? countMap[normGeoName(rawName)] : null;
+            const style = getChoroplethStyle(info?.count || 0);
+            layer._choroplethStyle = style;
+            layer.setStyle(style);
+            if (active && info && info.count > 0 && totalAll > 0) {
+                const pct = ((info.count / totalAll) * 100).toFixed(1);
+                layer.bindTooltip(
+                    `<div style="font-size:11.5px;line-height:1.4"><b>${info.name}</b><br/>${info.count} thiết bị (${pct}%) · <span style="color:#16a34a">${info.online} online</span></div>`,
+                    { sticky: true, direction: 'top', opacity: 0.95 }
+                );
+            } else {
+                layer.unbindTooltip?.();
+            }
+        });
+    }, []);
+
     return {
         L,
         leafletMap: leafletMapRef.current,
@@ -311,5 +522,6 @@ export function useLeafletOverviewMap(mapContainerRef, { fullscreen = false, isP
         hideTileLayer,
         fitToVietnam,
         focusProvince,
+        updateChoropleth,
     };
 }
