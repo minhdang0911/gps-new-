@@ -22,6 +22,7 @@ export default function OverviewStatsRow({
     displayOnline,
     displayOffline,
     expSummary,
+    yesterdayKpi = null,
     expDateFilter,
     expStatusFilter,
     onOpenExpStats,
@@ -34,6 +35,13 @@ export default function OverviewStatsRow({
     isEn,
 }) {
     const t = (vi, en) => (isEn ? en : vi);
+    const fmtDelta = (curr, prev) => {
+        if (prev == null || typeof prev !== 'number') return '';
+        const diff = curr - prev;
+        if (diff === 0) return '';
+        const sign = diff > 0 ? '+' : '';
+        return isEn ? ` · ${sign}${diff} vs yesterday` : ` · ${sign}${diff} so với hôm qua`;
+    };
     const expiredCount = expSummary?.expiredCount || 0;
     const soonCount = expSummary?.soonCount || 0;
     const isExpiredActive = mapFilter === 'expired' || (mapFilter === 'exp' && expStatusFilter === 'expired');
@@ -45,7 +53,7 @@ export default function OverviewStatsRow({
                 icon={<FleetTotalIcon size={24} color="#1d4ed8" />}
                 label={t('Tổng thiết bị', 'Total Devices')}
                 value={loading ? '—' : displayTotal.toLocaleString()}
-                sub={displayTotal !== totalDevices ? t(`/ ${totalDevices} tổng hệ thống`, `/ ${totalDevices} total fleet`) : t('Thiết bị đang giám sát', 'Active fleet tracking')}
+                sub={(displayTotal !== totalDevices ? t(`/ ${totalDevices} tổng hệ thống`, `/ ${totalDevices} total fleet`) : t('Thiết bị đang giám sát', 'Active fleet tracking')) + fmtDelta(totalDevices, yesterdayKpi?.total)}
                 accentColor="#1d4ed8"
                 badgeText={t('ĐỘI XE', 'FLEET')}
                 loading={loading}
@@ -59,7 +67,7 @@ export default function OverviewStatsRow({
                 value={loading ? '—' : displayOnline.toLocaleString()}
                 percentage={displayTotal > 0 ? Math.round((displayOnline / displayTotal) * 100) : 0}
                 progressColor="#16a34a"
-                sub={displayTotal > 0 ? t(`${Math.round((displayOnline / displayTotal) * 100)}% thiết bị đang hoạt động`, `${Math.round((displayOnline / displayTotal) * 100)}% devices active`) : null}
+                sub={displayTotal > 0 ? t(`${Math.round((displayOnline / displayTotal) * 100)}% thiết bị đang hoạt động`, `${Math.round((displayOnline / displayTotal) * 100)}% devices active`) + fmtDelta(displayOnline, yesterdayKpi?.online) : null}
                 accentColor="#16a34a"
                 badgeText={t('TRỰC TUYẾN', 'ONLINE')}
                 pulseDot

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import MapTileSwitcher from '../components/MapTileSwitcher';
+import PermissionGuard from '../components/PermissionGuard';
 import './cruise.css';
 import loading from '../assets/loading.gif';
 import cruiseCacheManager from '../lib/cache/CruiseCacheManager';
@@ -135,6 +136,7 @@ export default function CruisePage() {
     };
 
     return (
+        <PermissionGuard required={['cruise.get-history', 'cruise.get']}>
         <div className="iky-cruise">
             <CruiseSidebar
                 t={t}
@@ -256,5 +258,6 @@ export default function CruisePage() {
                 )}
             </div>
         </div>
+        </PermissionGuard>
     );
 }

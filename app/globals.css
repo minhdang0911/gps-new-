@@ -104,3 +104,89 @@ body {
 .ant-notification {
     z-index: 10700 !important;
 }
+
+/* =========================================================
+   ANT DESIGN TOUR — MODERN UI/UX & SMOOTH ANIMATIONS
+   ========================================================= */
+@keyframes ikyTourPopIn {
+    0% {
+        opacity: 0;
+        transform: translateY(8px) scale(0.95);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.ant-tour-mask .ant-tour-placeholder-animated,
+.ant-tour-mask rect,
+.ant-tour-mask path {
+    transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.ant-tour .ant-tour-inner {
+    border-radius: 14px !important;
+    overflow: hidden !important;
+    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.2), 0 0 0 1px rgba(37, 99, 235, 0.14) !important;
+    animation: ikyTourPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    padding: 0 !important;
+}
+
+.ant-tour .ant-tour-inner::before {
+    content: '';
+    display: block;
+    height: 4px;
+    width: 100%;
+    background: linear-gradient(90deg, #2563eb 0%, #06b6d4 100%);
+}
+
+.ant-tour .ant-tour-header {
+    padding: 14px 18px 4px !important;
+}
+
+.ant-tour .ant-tour-title {
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+}
+
+.ant-tour .ant-tour-description {
+    padding: 6px 18px 12px !important;
+    font-size: 13.5px !important;
+    line-height: 1.55 !important;
+    color: #475569 !important;
+}
+
+.ant-tour .ant-tour-footer {
+    padding: 10px 18px 14px !important;
+    border-top: 1px solid #f1f5f9;
+    background: #f8fafc;
+}
+
+.ant-tour .ant-tour-indicators .ant-tour-indicator {
+    transition: all 0.25s ease !important;
+}
+
+.ant-tour .ant-tour-indicators .ant-tour-indicator-active {
+    width: 18px !important;
+    border-radius: 99px !important;
+    background: #2563eb !important;
+}
+
+.ant-tour .ant-tour-buttons .ant-btn {
+    border-radius: 8px !important;
+    font-weight: 600 !important;
+    transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+}
+
+.ant-tour .ant-tour-buttons .ant-btn-primary {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
+    border: none !important;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28) !important;
+}
+
+.ant-tour .ant-tour-buttons .ant-btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.36) !important;
+}

@@ -100,8 +100,7 @@ export default function CruiseSidebar({
                                     const lowerInput = input.trim().toLowerCase();
                                     return Boolean(option?.searchable?.includes(lowerInput));
                                 }
-                                if (matchVehicleSearch(option.device, input, { allowFuzzy: false })) return true;
-                                return matchVehicleSearch(option.device, input, { allowFuzzy: true });
+                                return matchVehicleSearch(option.device, input, { allowFuzzy: false });
                             }}
                             options={deviceOptions}
                         />

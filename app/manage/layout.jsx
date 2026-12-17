@@ -2,6 +2,8 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
+import PermissionGuard from '../components/PermissionGuard';
+import ManageModalTourInjector from './components/ManageModalTourInjector';
 import { Layout, Spin, Button, Drawer } from 'antd';
 import { MenuOutlined, CloseOutlined, LeftOutlined, RightOutlined } from '@ant-design/icons';
 import SidebarMenu from './Sidebar';
@@ -148,7 +150,10 @@ export default function ManageLayout({ children }) {
                 </div>
 
                 <Content style={{ padding: 20, minWidth: 0 }}>
-                    {children}
+                    <PermissionGuard required={['user.get-list', 'user.get', 'device.edit']}>
+                        <ManageModalTourInjector />
+                        {children}
+                    </PermissionGuard>
                 </Content>
             </Layout>
 

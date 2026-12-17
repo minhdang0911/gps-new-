@@ -2,6 +2,7 @@ import axios from 'axios';
 import api from './axios';
 import { useAuthStore } from '../../stores/authStore';
 import { saveSecureSession, clearSecureSession } from '../auth/secureSession';
+import { usePermissionStore } from '../../stores/permissionStore';
 
 export const login = async (username, password, device = '') => {
     try {
@@ -53,6 +54,7 @@ export const refreshTokenApi = (refreshToken) =>
 export const logoutApi = async () => {
     // Xóa sạch session bảo mật ngay khi người dùng chủ động đăng xuất
     clearSecureSession();
+    usePermissionStore.getState().clearPermissions();
 
     const { refreshToken } = useAuthStore.getState();
     if (!refreshToken) return;

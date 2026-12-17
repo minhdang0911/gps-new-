@@ -3,6 +3,8 @@
 import React, { useMemo, useCallback, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import PermissionGuard from '../components/PermissionGuard';
+import PageTourButton from '../components/PageTourButton';
 
 import { Layout, Menu, Typography, Grid, Tooltip, Button } from 'antd';
 import {
@@ -244,7 +246,11 @@ const ReportLayout = ({ children }) => {
                     </div>
                 </div>
 
-                <div className="report-content-mobile">{children}</div>
+                <div className="report-content-mobile">
+                    <PermissionGuard required={['trip.get-report', 'trip.get-session', 'battery.get-report', 'charging.get-session', 'usage.get-session']}>
+                        {children}
+                    </PermissionGuard>
+                </div>
             </div>
         );
     }
@@ -338,7 +344,12 @@ const ReportLayout = ({ children }) => {
             </Sider>
 
             <Layout className="report-main">
-                <Content className="report-content report-content--animated">{children}</Content>
+                <Content className="report-content report-content--animated">
+                    <PermissionGuard required={['trip.get-report', 'trip.get-session', 'battery.get-report', 'charging.get-session', 'usage.get-session']}>
+                        <PageTourButton />
+                        {children}
+                    </PermissionGuard>
+                </Content>
             </Layout>
         </Layout>
     );

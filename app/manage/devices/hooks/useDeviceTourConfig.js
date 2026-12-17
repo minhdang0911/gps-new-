@@ -21,6 +21,10 @@ export function useDeviceTourConfig({ isEnglish, viewMode, canAddDevice }) {
                 element: '[data-tour="table"]',
                 intro: isEnglish ? 'This is the device list.' : 'Đây là danh sách thiết bị.',
             },
+            {
+                element: '.ant-pagination',
+                intro: isEnglish ? 'Use pagination to switch pages or change items per page.' : 'Dùng phân trang để chuyển trang hoặc đổi số dòng hiển thị.',
+            },
         ];
 
         if (canAddDevice) {

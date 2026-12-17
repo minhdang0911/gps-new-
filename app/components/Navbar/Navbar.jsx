@@ -28,6 +28,7 @@ import { clearSecureSession } from '../../lib/auth/secureSession';
 import { resetDeviceCache } from '../../hooks/useDeviceCache';
 import { useLang } from '../../hooks/useLang';
 import { useDarkMode } from '../../hooks/useDarkMode';
+import { usePermissionStore } from '../../stores/permissionStore';
 
 // allowedRoles: undefined = tất cả role đều thấy
 const navItems = [
@@ -35,12 +36,14 @@ const navItems = [
         key: 'monitor',
         labelVi: 'Giám Sát', labelEn: 'Monitor',
         img: giamsat, path: '/',
+        requiredPermissions: ['cruise.get', 'cruise.get-list'],
     },
     {
         key: 'route',
         labelVi: 'Hành Trình', labelEn: 'Cruise',
         img: hanhtrinh, path: '/cruise',
         allowedRoles: ['administrator', 'distributor', 'reporter', 'technical'],
+        requiredPermissions: ['cruise.get-history', 'cruise.get'],
     },
     {
         key: 'overview',
@@ -48,18 +51,21 @@ const navItems = [
         img: tongquan,     // đổi thành tongquan_scooter sau khi copy file
         path: '/overview',
         allowedRoles: ['administrator', 'distributor', 'reporter', 'technical'],
+        requiredPermissions: ['cruise.get-list', 'cruise.get'],
     },
     {
         key: 'report',
         labelVi: 'Báo cáo', labelEn: 'Report',
         img: baocao, path: '/report', href: '/report/usage-session',
         allowedRoles: ['administrator', 'distributor', 'reporter', 'technical'],
+        requiredPermissions: ['trip.get-report', 'trip.get-session', 'battery.get-report', 'charging.get-session', 'usage.get-session'],
     },
     {
         key: 'manage',
         labelVi: 'Quản Lý', labelEn: 'Manage',
         img: quanly, path: '/manage', href: '/manage/devices',
         allowedRoles: ['administrator', 'distributor'],
+        requiredPermissions: ['user.get-list', 'user.get', 'device.edit'],
     },
     {
         key: 'support',
@@ -125,16 +131,22 @@ const Navbar = () => {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, [openDropdown]);
 
+    const { loaded: permLoaded, fetchMyPermissions, hasAnyPermission } = usePermissionStore();
+
+    useEffect(() => {
+        if (user?._id || user?.id) {
+            fetchMyPermissions();
+        }
+    }, [user?._id, user?.id, fetchMyPermissions]);
+
     if (!mounted) return null;
     if (pathname === '/login' || pathname === '/login/en') return null;
 
-    const role = user?.position || user?.role || (typeof window !== 'undefined' ? localStorage.getItem('role') || '' : '');
-
-    // Lọc nav items theo role — ẩn luôn những trang không có quyền
+    // Lọc nav items theo permissions từ server (không đọc localStorage)
     const visibleNavItems = navItems.filter((item) => {
-        if (!item.allowedRoles) return true;          // không giới hạn → luôn hiện
-        if (!role) return false;                       // chưa load role → ẩn
-        return item.allowedRoles.includes(role);
+        if (!item.requiredPermissions) return true;
+        if (!permLoaded) return false;
+        return hasAnyPermission(item.requiredPermissions);
     });
 
     const handleClickItem = (item) => {

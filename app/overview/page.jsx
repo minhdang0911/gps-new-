@@ -15,6 +15,8 @@ import ActiveFilterChips from './components/ActiveFilterChips';
 import DeviceTable from './components/DeviceTable';
 import ExpirationStatsModal from './components/ExpirationStatsModal';
 import VietnamMapDrillDown from './VietnamMapDrillDown';
+import PermissionGuard from '../components/PermissionGuard';
+import PageTourButton from '../components/PageTourButton';
 import { FleetTotalIcon } from './OverviewIcons';
 import './map.css';
 import './overview.css';
@@ -32,6 +34,30 @@ export default function OverviewPage() {
         displayTotal, displayOnline, displayOffline, systemOnlineCount, expSummary,
         totalDevices, fetchAll, handleExport, setDrillDevices, drillDevices,
     } = data;
+    const [yesterdayKpi, setYesterdayKpi] = React.useState(null);
+
+    React.useEffect(() => {
+        if (loading || !totalDevices) return;
+        let cancelled = false;
+        fetch('/api/kpi-snapshot', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                scope: 'global',
+                total: totalDevices,
+                online: systemOnlineCount,
+                offline: Math.max(0, totalDevices - systemOnlineCount),
+                expired: expSummary?.expiredCount || 0,
+                soon: expSummary?.soonCount || 0,
+            }),
+        })
+            .then((r) => r.json())
+            .then((res) => {
+                if (!cancelled && res?.yesterday) setYesterdayKpi(res.yesterday);
+            })
+            .catch(() => {});
+        return () => { cancelled = true; };
+    }, [loading, totalDevices, systemOnlineCount, expSummary?.expiredCount, expSummary?.soonCount]);
 
     const t = (vi, en) => (isEn ? en : vi);
     const mapCardRef = useRef(null);
@@ -79,6 +105,7 @@ export default function OverviewPage() {
     };
 
     return (
+        <PermissionGuard required={['cruise.get-list', 'cruise.get']}>
         <div className="ov-page">
             <div className="ov-header">
                 <div className="ov-title-row">
@@ -130,6 +157,7 @@ export default function OverviewPage() {
                     refreshing={refreshing}
                     trackedExpCount={trackedExpCount}
                     expSummary={expSummary}
+                yesterdayKpi={yesterdayKpi}
                     regionFilter={regionFilter}
                     regionFilteredDevices={regionFilteredDevices}
                     onOpenExpStats={() => setExpModalOpen(true)}
@@ -145,6 +173,7 @@ export default function OverviewPage() {
                 displayOnline={displayOnline}
                 displayOffline={displayOffline}
                 expSummary={expSummary}
+                yesterdayKpi={yesterdayKpi}
                 expDateFilter={expDateFilter}
                 expStatusFilter={expStatusFilter}
                 onOpenExpStats={() => setExpModalOpen(true)}
@@ -239,5 +268,7 @@ export default function OverviewPage() {
                 </div>
             </div>
         </div>
+        <PageTourButton />
+        </PermissionGuard>
     );
 }
