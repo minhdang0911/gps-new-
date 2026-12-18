@@ -42,6 +42,12 @@ export async function POST(req) {
         const dbName = process.env.MONGODB_DB_NAME || 'gps_address_cache';
         const col = client.db(dbName).collection('daily_kpi_snapshots');
 
+        if (!globalThis.__ikyKpiIndexReady) {
+            globalThis.__ikyKpiIndexReady = true;
+            col.createIndex({ updatedAt: 1 }, { expireAfterSeconds: 30 * 24 * 60 * 60 }).catch(() => {});
+            col.createIndex({ date: 1, scope: 1 }, { unique: true }).catch(() => {});
+        }
+
         const today = getVnDateStr(0);
         const yesterday = getVnDateStr(-1);
 

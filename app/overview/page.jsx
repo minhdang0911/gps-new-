@@ -1,9 +1,3 @@
-/**
- * @file page.jsx
- * @description Trang Tổng quan hệ thống giám sát hành trình (Overview Dashboard).
- * Tối ưu hóa hiệu năng, chia nhỏ theo cấu trúc micro-component (<= 250 lines).
- */
-
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -39,11 +33,14 @@ export default function OverviewPage() {
     React.useEffect(() => {
         if (loading || !totalDevices) return;
         let cancelled = false;
+        const userId = typeof window !== 'undefined' ? localStorage.getItem('userid') : null;
+        const userRole = typeof window !== 'undefined' ? (localStorage.getItem('role') || '') : '';
+        const kpiScope = userRole === 'administrator' ? 'global' : `${userRole || 'user'}_${userId || 'unknown'}`;
         fetch('/api/kpi-snapshot', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                scope: 'global',
+                scope: kpiScope,
                 total: totalDevices,
                 online: systemOnlineCount,
                 offline: Math.max(0, totalDevices - systemOnlineCount),
