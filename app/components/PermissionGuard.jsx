@@ -2,7 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Result, Button, Spin } from 'antd';
+import { Result, Button } from 'antd';
 import { usePermissionStore } from '../stores/permissionStore';
 import { useAuthStore } from '../stores/authStore';
 
@@ -24,7 +24,7 @@ export default function PermissionGuard({ required = [], children }) {
     if (!loaded || loading) {
         return (
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
-                <Spin size="large" />
+                <span className="iky-wave-text">Đang tải dữ liệu...</span>
             </div>
         );
     }

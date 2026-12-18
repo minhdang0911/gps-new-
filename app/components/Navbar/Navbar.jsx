@@ -299,6 +299,24 @@ const Navbar = () => {
                     </div>
                 </div>
             </header>
+            {isLoggingOut && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        zIndex: 999999,
+                        background: 'rgba(255, 255, 255, 0.92)',
+                        backdropFilter: 'blur(6px)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                    }}
+                >
+                    <span className="iky-wave-text">
+                        {isEn ? 'Logging out...' : 'Đang đăng xuất...'}
+                    </span>
+                </div>
+            )}
         </>
     );
 };

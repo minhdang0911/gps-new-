@@ -190,3 +190,23 @@ body {
     transform: translateY(-1px);
     box-shadow: 0 6px 16px rgba(37, 99, 235, 0.36) !important;
 }
+
+/* =========================================================
+   WAVE SHIMMER LOADING TEXT
+   ========================================================= */
+@keyframes ikyWaveShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+.iky-wave-text {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    background: linear-gradient(90deg, #64748b 0%, #2563eb 35%, #06b6d4 50%, #2563eb 65%, #64748b 100%);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: ikyWaveShimmer 1.6s linear infinite;
+}
