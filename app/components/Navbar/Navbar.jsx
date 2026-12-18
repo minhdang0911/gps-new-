@@ -36,7 +36,6 @@ const navItems = [
         key: 'monitor',
         labelVi: 'Giám Sát', labelEn: 'Monitor',
         img: giamsat, path: '/',
-        requiredPermissions: ['cruise.get', 'cruise.get-list'],
     },
     {
         key: 'route',
