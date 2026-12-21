@@ -13,6 +13,7 @@ export const login = async (username, password, device = '') => {
         const store = useAuthStore.getState();
         store.setTokens(accessToken, refreshToken);
         store.setUser(user);
+        usePermissionStore.getState().setFromUser(user);
 
         // Lưu phiên bảo mật mã hóa vĩnh viễn (chống văng login theo chuẩn QMS)
         saveSecureSession({

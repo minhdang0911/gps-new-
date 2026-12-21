@@ -48,7 +48,7 @@ export const usePermissionStore = create((set, get) => ({
             set({ permissions: perms, position: pos, loaded: true, loading: false });
         } catch (err) {
             console.error('[PermissionStore] Failed to fetch permissions:', err);
-            set({ permissions: [], position: null, loaded: true, loading: false });
+            set({ loading: false });
         }
     },
 
