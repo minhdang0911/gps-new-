@@ -324,7 +324,7 @@ const MonitorPage = () => {
                             {zenMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
                             <span>{zenMode ? (isEn ? 'Exit' : 'Thoát') : isEn ? 'Wallboard' : 'Treo màn'}</span>
                         </button>
-                        {!zenMode && devicesHook.selectedDevice && (
+                        {false && !zenMode && devicesHook.selectedDevice && (
                             <button
                                 type="button"
                                 onClick={openShareModal}
