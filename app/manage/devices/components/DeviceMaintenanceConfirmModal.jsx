@@ -2,7 +2,8 @@
 'use client';
 
 import React from 'react';
-import { Modal, Form, DatePicker, Input } from 'antd';
+import { Modal, Form, Input } from 'antd';
+import CustomDatePicker from '../../../components/CustomDatePicker';
 
 const { TextArea } = Input;
 
@@ -38,12 +39,7 @@ export default function DeviceMaintenanceConfirmModal({
                     label={isEnglish ? 'Maintenance date' : 'Ngày bảo dưỡng'}
                     name="maintenanceDate"
                 >
-                    <DatePicker
-                        format="YYYY-MM-DD"
-                        allowClear
-                        style={{ width: '100%' }}
-                        getPopupContainer={(triggerNode) => triggerNode.parentElement}
-                    />
+                    <CustomDatePicker isEnglish={isEnglish} />
                 </Form.Item>
 
                 <Form.Item
