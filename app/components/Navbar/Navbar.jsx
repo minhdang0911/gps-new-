@@ -141,11 +141,15 @@ const Navbar = () => {
     if (!mounted) return null;
     if (pathname === '/login' || pathname === '/login/en' || pathname?.startsWith('/track/')) return null;
 
-    // Lọc nav items theo permissions từ server (không đọc localStorage)
+    // Lọc nav items: dùng quyền từ server ngay khi có; lúc mới F5 chưa kịp fetch thì tạm đọc từ user hiện tại để tránh giật menu, sau đó server sẽ ghi đè lại
     const visibleNavItems = navItems.filter((item) => {
         if (!item.requiredPermissions) return true;
-        if (!permLoaded) return false;
-        return hasAnyPermission(item.requiredPermissions);
+        if (permLoaded) return hasAnyPermission(item.requiredPermissions);
+        const pos = user?.position || user?.role;
+        if (pos === 'administrator' || pos === 'admin' || pos === 'superadmin') return true;
+        const uPerms = Array.isArray(user?.permissions) ? user.permissions : [];
+        if (uPerms.includes('*')) return true;
+        return item.requiredPermissions.some((p) => uPerms.includes(p));
     });
 
     const handleClickItem = (item) => {
