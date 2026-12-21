@@ -139,7 +139,7 @@ const Navbar = () => {
     }, [user?._id, user?.id, fetchMyPermissions]);
 
     if (!mounted) return null;
-    if (pathname === '/login' || pathname === '/login/en') return null;
+    if (pathname === '/login' || pathname === '/login/en' || pathname?.startsWith('/track/')) return null;
 
     // Lọc nav items theo permissions từ server (không đọc localStorage)
     const visibleNavItems = navItems.filter((item) => {
@@ -297,7 +297,7 @@ const Navbar = () => {
                             </div>
                         )}
                     </div>
-                </div>
+                </div>  
             </header>
             {isLoggingOut && (
                 <div

@@ -42,6 +42,30 @@ const nextConfig: NextConfig = {
         formats: ['image/avif', 'image/webp'],
         minimumCacheTTL: 60,
     },
+
+    // ✅ Cache mạnh GeoJSON tĩnh & Edge-cache geocode reverse để giảm Fast Origin Transfer trên Vercel
+    async headers() {
+        return [
+            {
+                source: '/geojson/:path*',
+                headers: [
+                    {
+                        key: 'Cache-Control',
+                        value: 'public, max-age=2592000, s-maxage=2592000, stale-while-revalidate=86400',
+                    },
+                ],
+            },
+            {
+                source: '/api/geocode/reverse',
+                headers: [
+                    {
+                        key: 'Cache-Control',
+                        value: 'public, s-maxage=86400, stale-while-revalidate=604800',
+                    },
+                ],
+            },
+        ];
+    },
 };
 
 export default nextConfig;

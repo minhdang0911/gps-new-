@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
+import { Modal, Button, Input, message } from 'antd';
 import MapTileSwitcher from './components/MapTileSwitcher';
 import './MonitorPage.css';
 import dynamic from 'next/dynamic';
@@ -33,6 +34,60 @@ const MonitorPage = () => {
     const router = useRouter();
     const isEn = useIsEn();
     const [zenMode, setZenMode] = useState(false);
+    const [shareModalOpen, setShareModalOpen] = useState(false);
+    const [shareUrl, setShareUrl] = useState('');
+    const [shareLoading, setShareLoading] = useState(false);
+    const [shareMinutes, setShareMinutes] = useState(60);
+
+    const openShareModal = () => {
+        if (!devicesHook.selectedDevice?.imei) return;
+        setShareUrl('');
+        setShareModalOpen(true);
+    };
+
+    const handleShareVehicle = async () => {
+        const dev = devicesHook.selectedDevice;
+        if (!dev?.imei) return;
+        setShareLoading(true);
+        setShareUrl('');
+        try {
+            const cruise = devicesHook.lastCruiseByImei?.[dev.imei] || telemetryHook.lastCruise || {};
+            const live = telemetryHook.liveTelemetry || {};
+            const latVal = live.lat ?? live.latitude ?? cruise.lat ?? cruise.latitude ?? dev.lat ?? null;
+            const lonVal = live.lon ?? live.lng ?? live.longitude ?? cruise.lon ?? cruise.lng ?? cruise.longitude ?? dev.lon ?? null;
+            const batVal = live.battery ?? live.bat ?? telemetryHook.socByImei?.[dev.imei] ?? telemetryHook.batteryStatus?.soc ?? cruise.battery ?? null;
+            const res = await fetch('/api/share-link', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    imei: dev.imei,
+                    licensePlate: dev.license_plate || dev.imei,
+                    driver: dev.driver_name || dev.driver || '',
+                    firmware: live.firmware || cruise.firmware || telemetryHook.deviceInfo?.firmware || dev.firmware_version || '',
+                    vehicleType: dev.vehicle_category_id?.name || dev.vehicle_type || '',
+                    deviceType: dev.device_category_id?.name || dev.device_type || '',
+                    odo: live.odo ?? cruise.odo ?? dev.odo ?? null,
+                    lat: latVal,
+                    lon: lonVal,
+                    address: telemetryHook?.address || cruise.address || dev.address || '',
+                    speed: live.speed ?? cruise.speed ?? 0,
+                    battery: batVal,
+                    updatedAt: cruise.updatedAt || cruise.createdAt || new Date().toISOString(),
+                    ttlMinutes: shareMinutes,
+                }),
+            });
+            const data = await res.json();
+            if (data?.token) {
+                setShareUrl(`${window.location.origin}/track/${data.token}`);
+            } else {
+                message.error(isEn ? 'Failed to create share link' : 'Không thể tạo link chia sẻ');
+            }
+        } catch {
+            message.error(isEn ? 'Failed to create share link' : 'Không thể tạo link chia sẻ');
+        } finally {
+            setShareLoading(false);
+        }
+    };
 
     useEffect(() => {
         if (!zenMode) return;
@@ -269,6 +324,31 @@ const MonitorPage = () => {
                             {zenMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
                             <span>{zenMode ? (isEn ? 'Exit' : 'Thoát') : isEn ? 'Wallboard' : 'Treo màn'}</span>
                         </button>
+                        {!zenMode && devicesHook.selectedDevice && (
+                            <button
+                                type="button"
+                                onClick={openShareModal}
+                                title={isEn ? 'Share vehicle location & QR' : 'Chia sẻ vị trí xe & QR'}
+                                style={{
+                                    position: 'absolute',
+                                    top: 14,
+                                    right: 112,
+                                    zIndex: 900,
+                                    height: 32,
+                                    padding: '0 12px',
+                                    borderRadius: 8,
+                                    border: '1px solid #cbd5e1',
+                                    background: 'rgba(255,255,255,0.94)',
+                                    color: '#334155',
+                                    fontSize: 12,
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                    boxShadow: '0 2px 8px rgba(15,23,42,0.12)',
+                                }}
+                            >
+                                {isEn ? 'Share / QR' : 'Chia sẻ / QR'}
+                            </button>
+                        )}
                         <MapTileSwitcher
                             mapRef={mapHook.mapRef}
                             isEn={isEn}
@@ -312,6 +392,85 @@ const MonitorPage = () => {
                     </div>
                 </section>
             </div>
+            <Modal
+                title={isEn ? 'Share vehicle location' : 'Chia sẻ vị trí xe'}
+                open={shareModalOpen}
+                onCancel={() => setShareModalOpen(false)}
+                footer={null}
+                width={400}
+                centered
+            >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 4 }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 600, color: '#334155' }}>
+                        {isEn ? 'Link expiration:' : 'Thời gian hiệu lực:'}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        {[
+                            { label: isEn ? '30m' : '30 phút', mins: 30 },
+                            { label: isEn ? '1h' : '1 tiếng', mins: 60 },
+                            { label: isEn ? '6h' : '6 tiếng', mins: 360 },
+                            { label: '24h', mins: 1440 },
+                        ].map((opt) => (
+                            <Button
+                                key={opt.mins}
+                                size="small"
+                                type={shareMinutes === opt.mins ? 'primary' : 'default'}
+                                onClick={() => setShareMinutes(opt.mins)}
+                            >
+                                {opt.label}
+                            </Button>
+                        ))}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ fontSize: 12, color: '#64748b', whiteSpace: 'nowrap' }}>
+                            {isEn ? 'Custom (mins):' : 'Tự nhập (phút):'}
+                        </span>
+                        <Input
+                            type="number"
+                            min={1}
+                            max={10080}
+                            size="small"
+                            value={shareMinutes}
+                            onChange={(e) => setShareMinutes(Math.max(1, Number(e.target.value) || 1))}
+                            style={{ width: 90 }}
+                        />
+                        <Button type="primary" size="small" loading={shareLoading} onClick={handleShareVehicle} style={{ marginLeft: 'auto' }}>
+                            {isEn ? 'Generate' : 'Tạo link & QR'}
+                        </Button>
+                    </div>
+
+                    {shareLoading && (
+                        <div style={{ textAlign: 'center', padding: '16px 0' }}>
+                            <span className="iky-wave-text">{isEn ? 'Creating link...' : 'Đang tạo link...'}</span>
+                        </div>
+                    )}
+
+                    {!shareLoading && shareUrl && (
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, paddingTop: 6, borderTop: '1px solid #f1f5f9' }}>
+                            <img
+                                src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(shareUrl)}`}
+                                alt="QR Code"
+                                width={180}
+                                height={180}
+                                style={{ borderRadius: 10, border: '1px solid #e2e8f0', padding: 6, background: '#fff' }}
+                            />
+                            <div style={{ display: 'flex', gap: 8, width: '100%' }}>
+                                <Input value={shareUrl} readOnly size="small" />
+                                <Button
+                                    type="primary"
+                                    size="small"
+                                    onClick={() => {
+                                        navigator.clipboard?.writeText(shareUrl);
+                                        message.success(isEn ? 'Copied!' : 'Đã copy link!');
+                                    }}
+                                >
+                                    Copy
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            </Modal>
         </>
     );
 };
