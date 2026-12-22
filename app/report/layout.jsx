@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import PermissionGuard from '../components/PermissionGuard';
 import PageTourButton from '../components/PageTourButton';
+import { usePermissionStore } from '../stores/permissionStore';
 
 import { Layout, Menu, Typography, Grid, Tooltip, Button } from 'antd';
 import {
@@ -117,6 +118,7 @@ const ReportLayout = ({ children }) => {
         [isEn],
     );
 
+    const { hasPermission } = usePermissionStore();
     const baseMenus = [
         {
             key: '/report/usage-session',
@@ -125,6 +127,7 @@ const ReportLayout = ({ children }) => {
             short: t.usageShort,
             icon: <BarChartOutlined />,
             helpKey: 'usage',
+            perm: 'usage.get-session',
         },
         {
             key: '/report/charging-session',
@@ -133,6 +136,7 @@ const ReportLayout = ({ children }) => {
             short: t.chargingShort,
             icon: <ThunderboltOutlined />,
             helpKey: 'charging',
+            perm: 'charging.get-session',
         },
         {
             key: '/report/trip-session',
@@ -142,6 +146,7 @@ const ReportLayout = ({ children }) => {
             icon: <AimOutlined />,
             helpKey: 'trip',
             smallText: true,
+            perm: 'trip.get-session',
         },
         {
             key: '/report/trip-report',
@@ -150,6 +155,7 @@ const ReportLayout = ({ children }) => {
             short: t.tripReportShort,
             icon: <CarOutlined />,
             helpKey: 'tripReport',
+            perm: 'trip.get-report',
         },
         {
             key: '/report/last-cruise-list',
@@ -159,6 +165,7 @@ const ReportLayout = ({ children }) => {
             icon: <EnvironmentOutlined />,
             helpKey: 'lastCruise',
             smallText: true,
+            perm: 'cruise.get-list',
         },
         {
             key: '/report/battery-summary',
@@ -167,6 +174,7 @@ const ReportLayout = ({ children }) => {
             short: t.batteryShort,
             icon: <DashboardOutlined />,
             helpKey: 'battery',
+            perm: 'battery.get-report',
         },
         {
             key: '/report/maintenance-history',
@@ -187,7 +195,7 @@ const ReportLayout = ({ children }) => {
         },
     ];
 
-    const reportMenus = baseMenus.map((menu) => ({
+    const reportMenus = baseMenus.filter((m) => !m.perm || hasPermission(m.perm)).map((menu) => ({
         ...menu,
         href: isEn ? `${menu.basePath}/en` : menu.basePath,
     }));

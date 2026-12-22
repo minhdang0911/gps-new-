@@ -269,7 +269,8 @@ export default function VietnamMapDrillDown({
         }
         const coords = collectDeviceCoords(visibleDevicesForFit, cruiseByImei);
         if (coords.length > 0) {
-            showTileLayer();
+            if (devices.length <= 50 || highlightDevice) showTileLayer();
+            else hideTileLayer();
             fitBoundsAvoidingPanel(leafletMap, coords, { isMobile, maxZoom: 15.5, singleZoom: 15.5 });
         }
     }, [leafletMap, level, forceAllDevices, visibleDevicesForFit, cruiseByImei, isMobile, fitToVietnam, showTileLayer]);
@@ -281,10 +282,16 @@ export default function VietnamMapDrillDown({
         let rafId = 0;
         if (forceAllDevices) {
             wasForceAllRef.current = true;
-            showTileLayer();
+            if (devices.length <= 50 || highlightDevice) showTileLayer();
+            else hideTileLayer();
             const bounds = drawIndividualDevicePins(L, markersLayer, devices, cruiseByImei, handlePinSelect);
             if (!highlightDevice) {
-                fitBoundsAvoidingPanel(leafletMap, bounds, { isMobile, maxZoom: 15.5, singleZoom: 15.5 });
+                const vnBounds = (bounds || []).filter(([la, lo]) => la >= 8.1 && la <= 23.5 && lo >= 102.1 && lo <= 109.6);
+                if (vnBounds.length > 0 && vnBounds.length <= 50) {
+                    fitBoundsAvoidingPanel(leafletMap, vnBounds, { isMobile, maxZoom: 15.5, singleZoom: 15.5 });
+                } else {
+                    fitToVietnam(false);
+                }
                 rafId = requestAnimationFrame(() => {
                     setPopupDevice(devices.length === 1 ? devices[0] : null);
                     setPopupCruise(devices.length === 1 ? (cruiseByImei[devices[0].imei] || null) : null);

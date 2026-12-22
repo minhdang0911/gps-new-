@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
+import { usePermissionStore } from '../../stores/permissionStore';
 import useSWR from 'swr';
 import { Card, Table, Space, Button, Typography, Tooltip, message } from 'antd';
 import {
@@ -46,14 +47,15 @@ export default function ManageUserPage() {
     const currentRole = user?.position || user?.role || (typeof window !== 'undefined' ? localStorage.getItem('role') || '' : '');
     const isEn = useIsEn();
     const translation = isEn ? locales.en.manageUser : locales.vi.manageUser;
+    const { hasPermission, hasAnyPermission } = usePermissionStore();
 
     const isAdmin = currentRole === 'administrator';
     const isDistributor = currentRole === 'distributor';
-    const canEdit = isAdmin || isDistributor;
-    const canView = isAdmin || isDistributor;
-    const canExport = isAdmin || isDistributor;
-    const canCreate = isAdmin;
-    const canDelete = isAdmin;
+    const canEdit = hasPermission('user.edit');
+    const canView = hasAnyPermission(['user.get-list', 'user.get', 'user.edit']);
+    const canExport = hasAnyPermission(['user.get-list', 'user.get', 'user.edit']);
+    const canCreate = hasPermission('user.edit');
+    const canDelete = hasPermission('user.edit');
 
     const roleLabelMap = useMemo(
         () =>

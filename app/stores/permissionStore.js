@@ -7,10 +7,7 @@ const normalizePerms = (arr) =>
         ? arr.map((p) => String(p).replace(/^["']+|["']+$/g, '').trim()).filter(Boolean)
         : [];
 
-/**
- * In-memory permission store (KHÔNG persist ra localStorage để tránh giả mạo quyền).
- * Luôn đồng bộ trực tiếp từ backend API `GET /user/:id` theo token hiện tại.
- */
+ 
 export const usePermissionStore = create((set, get) => ({
     permissions: [],
     position: null,

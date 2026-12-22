@@ -299,8 +299,8 @@ const MonitorPage = () => {
                             onClick={() => setZenMode((v) => !v)}
                             title={
                                 zenMode
-                                    ? isEn ? 'Exit fullscreen (Esc)' : 'Thoát treo màn hình (Esc)'
-                                    : isEn ? 'Wallboard mode' : 'Chế độ treo màn hình'
+                                    ? isEn ? 'Exit fullscreen (Esc)' : 'Thu nhỏ (Esc)'
+                                    : isEn ? 'Fullscreen' : 'Toàn màn hình'
                             }
                             style={{
                                 position: 'absolute',
@@ -322,7 +322,7 @@ const MonitorPage = () => {
                             }}
                         >
                             {zenMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-                            <span>{zenMode ? (isEn ? 'Exit' : 'Thoát') : isEn ? 'Wallboard' : 'Treo màn'}</span>
+                            <span>{zenMode ? (isEn ? 'Minimize' : 'Thu nhỏ') : isEn ? 'Fullscreen' : 'Toàn màn hình'}</span>
                         </button>
                         {false && !zenMode && devicesHook.selectedDevice && (
                             <button

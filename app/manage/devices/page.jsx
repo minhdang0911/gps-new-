@@ -32,6 +32,7 @@ import DeviceListView from '../../components/manageDevices/DeviceListView';
 import DeviceModalsContainer from './components/DeviceModalsContainer';
 import { useDeviceMaintenanceActions } from './hooks/useDeviceMaintenanceActions';
 import { useDeviceTourConfig } from './hooks/useDeviceTourConfig';
+import { usePermissionStore } from '../../stores/permissionStore';
 import { useDeviceCrudActions } from './hooks/useDeviceCrudActions';
 
 const DeviceDetailView = dynamic(() => import('../../components/manageDevices/DeviceDetailView'), { ssr: false });
@@ -43,9 +44,10 @@ const FILTER_SESSION_KEY = 'iky_manage_devices_filters';
 export default function ManageDevicesPage() {
     const user = useAuthStore((state) => state.user);
     const currentRole = user?.position || user?.role || (typeof window !== 'undefined' ? localStorage.getItem('role') || '' : '');
-    const canEditDevice = currentRole === 'administrator' || currentRole === 'distributor';
-    const canAddDevice = currentRole === 'administrator' || currentRole === 'distributor';
-    const canDeleteDevice = currentRole === 'administrator';
+    const { hasPermission } = usePermissionStore();
+    const canEditDevice = hasPermission('device.edit');
+    const canAddDevice = hasPermission('device.edit');
+    const canDeleteDevice = hasPermission('device.edit');
 
     const isEn = useIsEn();
     const t = isEn ? locales.en.manageDevices : locales.vi.manageDevices;
