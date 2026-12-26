@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { message, Modal } from 'antd';
 import { parseTimToDate } from '../../util/time';
 import { pickField } from '../util/monitorHelpers';
+import { useAuthStore } from '../../stores/authStore';
 
 const { confirm } = Modal;
 
@@ -30,9 +31,27 @@ export function useMonitorControl({ selectedDevice, liveTelemetry, lastCruise, b
         }
 
         const topic = `device/${selectedDevice.imei}/control`;
+        const user = useAuthStore.getState().user;
+        const username = user?.username || user?.name || 'unknown';
+        const actionLabel = payload?.sos === 1 ? 'Khoá thiết bị' : payload?.sos === 0 ? 'Mở khoá thiết bị' : 'Điều khiển';
 
         try {
             client.publish(topic, JSON.stringify(payload), { qos: 1 }, (err) => {
+                fetch('/api/command-logs', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username,
+                        imei: selectedDevice.imei,
+                        licensePlate: selectedDevice.license_plate || selectedDevice.imei,
+                        action: actionLabel,
+                        topic,
+                        payload,
+                        status: err ? 'failed' : 'sent',
+                        response: err ? (err.message || 'Publish error') : 'MQTT QoS 1 ACK',
+                    }),
+                }).catch(() => {});
+
                 if (err) {
                     console.error('Publish control error:', err);
                     const msgText = t.error.controlFailed;

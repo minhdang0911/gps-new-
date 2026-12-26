@@ -118,7 +118,8 @@ const ReportLayout = ({ children }) => {
         [isEn],
     );
 
-    const { hasPermission } = usePermissionStore();
+    const { hasPermission, position: permPosition } = usePermissionStore();
+    const isAdminUser = permPosition === 'administrator';
     const baseMenus = [
         {
             key: '/report/usage-session',
@@ -193,9 +194,20 @@ const ReportLayout = ({ children }) => {
             helpKey: 'maintenanceDue',
             smallText: true,
         },
+        {
+            key: '/report/command-logs',
+            basePath: '/report/command-logs',
+            label: isEn ? 'Command logs' : 'Nhật ký điều khiển',
+            short: isEn ? 'Logs' : 'Nhật ký',
+            icon: <ToolOutlined />,
+            helpKey: 'commandLogs',
+            adminOnly: true,
+        },
     ];
 
-    const reportMenus = baseMenus.filter((m) => !m.perm || hasPermission(m.perm)).map((menu) => ({
+    const reportMenus = baseMenus
+        .filter((m) => (!m.adminOnly || isAdminUser) && (!m.perm || hasPermission(m.perm)))
+        .map((menu) => ({
         ...menu,
         href: isEn ? `${menu.basePath}/en` : menu.basePath,
     }));
