@@ -68,20 +68,38 @@ export async function GET(req) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        // Xác thực trực tiếp với backend chính xem đúng là administrator không
+        // Xác thực trực tiếp với backend chính (cache 5 phút trên RAM để phản hồi nhanh)
         const apiBase = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/+$/, '');
-        if (apiBase) {
-            const uRes = await fetch(`${apiBase}/user/${encodeURIComponent(userId)}`, {
-                headers: { Authorization: authHeader },
-            });
-            if (!uRes.ok) {
-                return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-            }
-            const uJson = await uRes.json();
-            const pos = uJson?.user?.position || uJson?.data?.position || uJson?.position;
-            if (pos !== 'administrator') {
-                return NextResponse.json({ error: 'Forbidden: Admin only' }, { status: 403 });
-            }
+        const cache = (globalThis.__ikyAdminVerifyCache ||= new Map());
+        const cacheKey = `${userId}:${authHeader.slice(-16)}`;
+        const cached = cache.get(cacheKey);
+        const isCachedValid = cached && Date.now() - cached.ts < 5 * 60 * 1000;
+
+        if (isCachedValid && !cached.isAdmin) {
+            return NextResponse.json({ error: 'Forbidden: Admin only' }, { status: 403 });
+        }
+
+        const verifyPromise = (!isCachedValid && apiBase)
+            ? fetch(`${apiBase}/user/${encodeURIComponent(userId)}`, {
+                  headers: { Authorization: authHeader },
+              }).then(async (uRes) => {
+                  if (!uRes.ok) return { ok: false, isAdmin: false };
+                  const uJson = await uRes.json();
+                  const pos = uJson?.user?.position || uJson?.data?.position || uJson?.position;
+                  return { ok: true, isAdmin: pos === 'administrator' };
+              })
+            : Promise.resolve({ ok: true, isAdmin: true });
+
+        const [verifyRes, client] = await Promise.all([verifyPromise, getMongoClient()]);
+
+        if (!isCachedValid && apiBase) {
+            cache.set(cacheKey, { isAdmin: verifyRes.isAdmin, ts: Date.now() });
+        }
+        if (!verifyRes.ok) {
+            return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+        }
+        if (!verifyRes.isAdmin) {
+            return NextResponse.json({ error: 'Forbidden: Admin only' }, { status: 403 });
         }
 
         const { searchParams } = new URL(req.url);
@@ -100,7 +118,6 @@ export async function GET(req) {
             query.$or = [{ imei: rx }, { licensePlate: rx }, { username: rx }, { action: rx }, { ip: rx }];
         }
 
-        const client = await getMongoClient();
         if (!client) {
             return NextResponse.json({ data: [] });
         }

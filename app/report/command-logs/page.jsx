@@ -1,14 +1,13 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Card, DatePicker, Input, Button, Table, Tag, Result } from 'antd';
+import { Card, Input, Button, Table, Tag, Result } from 'antd';
 import { SearchOutlined, ReloadOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import CustomDateRangePicker from '../../components/CustomDateRangePicker';
 import { useAuthStore } from '../../stores/authStore';
 import { usePermissionStore } from '../../stores/permissionStore';
 import { useIsEn } from '../../hooks/useLang';
-
-const { RangePicker } = DatePicker;
 
 export default function CommandLogsReportPage() {
     const isEn = useIsEn();
@@ -66,13 +65,14 @@ export default function CommandLogsReportPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <Card size="small" title={isEn ? 'Control Command Logs (15-day TTL)' : 'Nhật ký lệnh điều khiển (Tự xoá sau 15 ngày)'}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-                    <RangePicker
-                        showTime={{ format: 'HH:mm' }}
-                        format="DD/MM/YYYY HH:mm"
-                        value={range}
-                        onChange={(vals) => setRange(vals || [null, null])}
-                        allowClear
-                    />
+                    <div style={{ width: 280 }}>
+                        <CustomDateRangePicker
+                            value={range}
+                            onChange={(vals) => setRange(vals || [null, null])}
+                            showTime
+                            isEn={isEn}
+                        />
+                    </div>
                     <Input
                         allowClear
                         value={search}
