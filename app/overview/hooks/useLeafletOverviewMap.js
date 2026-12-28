@@ -48,6 +48,8 @@ export function useLeafletOverviewMap(mapContainerRef, { fullscreen = false, isP
     const markersLayerRef = useRef(null);
     const labelsLayerRef = useRef(null);
     const geoLayerRef = useRef(null);
+    const cachedGeoLayersRef = useRef({});
+    const cachedLabelLayersRef = useRef({});
     const latestChoroplethRef = useRef(null);
     const maskLayerRef = useRef(null);
     const tileLayerRef = useRef(null);
@@ -369,6 +371,21 @@ export function useLeafletOverviewMap(mapContainerRef, { fullscreen = false, isP
                     labelsLayerRef.current.clearLayers();
                 }
 
+                const modeKey = isMerged2025 ? '34' : '63';
+                if (cachedGeoLayersRef.current[modeKey]) {
+                    geoLayerRef.current = cachedGeoLayersRef.current[modeKey];
+                    geoLayerRef.current.addTo(map);
+                    if (cachedLabelLayersRef.current[modeKey] && labelsLayerRef.current) {
+                        cachedLabelLayersRef.current[modeKey].forEach((m) => labelsLayerRef.current.addLayer(m));
+                    }
+                    geoDataRef.current = vnGeoData;
+                    if (latestChoroplethRef.current) {
+                        updateChoropleth(latestChoroplethRef.current.zones, latestChoroplethRef.current.active);
+                    }
+                    return;
+                }
+                const builtLabels = [];
+
                 geoLayerRef.current = Lf.geoJSON(vnGeoData, {
                     style: { color: '#3b82f6', weight: 1, fillColor: '#dbeafe', fillOpacity: 0.45 },
                     interactive: true,
@@ -441,8 +458,11 @@ export function useLeafletOverviewMap(mapContainerRef, { fullscreen = false, isP
                             zIndexOffset: -1000,
                         });
                         labelsLayerRef.current?.addLayer(labelMarker);
+                        builtLabels.push(labelMarker);
                     },
                 }).addTo(map);
+                cachedGeoLayersRef.current[modeKey] = geoLayerRef.current;
+                cachedLabelLayersRef.current[modeKey] = builtLabels;
                 geoDataRef.current = vnGeoData;
                 if (latestChoroplethRef.current) {
                     updateChoropleth(latestChoroplethRef.current.zones, latestChoroplethRef.current.active);
